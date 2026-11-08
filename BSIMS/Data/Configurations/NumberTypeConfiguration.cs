@@ -19,7 +19,7 @@ public class NumberTypeConfiguration : IEntityTypeConfiguration<NumberType>
         builder.HasData(
             new NumberType { Id = 0, Name = "Postpaid", LineCategory = LineCategory.Mobile },
             new NumberType { Id = 1, Name = "Prepaid", LineCategory = LineCategory.Mobile },
-            new NumberType { Id = 2, Name = "FlexiFree", LineCategory = LineCategory.Mobile },
+            new NumberType { Id = 2, Name = "FlexiFree", LineCategory = LineCategory.FixedLine },
             new NumberType { Id = 3, Name = "PSTN", LineCategory = LineCategory.FixedLine },
             new NumberType { Id = 4, Name = "Voice Mail", LineCategory = LineCategory.FixedLine },
             new NumberType { Id = 5, Name = "Dummy", LineCategory = LineCategory.FixedLine },
