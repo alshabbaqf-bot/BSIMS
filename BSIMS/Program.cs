@@ -1,4 +1,5 @@
 using BSIMS.Data;
+using BSIMS.Data.Seed;
 using BSIMS.Models;
 using BSIMS.Models.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +38,12 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+// Seed roles, the first Admin, allowed transitions and rules. Each step skips itself if already done.
+using (var scope = app.Services.CreateScope())
+{
+    await DbSeeder.SeedAsync(scope.ServiceProvider);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

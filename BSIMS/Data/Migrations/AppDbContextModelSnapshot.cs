@@ -22,7 +22,188 @@ namespace BSIMS.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BSIMS.Models.ApplicationUser", b =>
+            modelBuilder.Entity("BSIMS.Models.Anomalies.Anomaly", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("DeduplicationKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DetectionRunId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<long>("InventoryNumberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("RuleVersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("StartHistoryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("TriggerHistoryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("WorkflowStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeduplicationKey")
+                        .IsUnique();
+
+                    b.HasIndex("DetectionRunId");
+
+                    b.HasIndex("InventoryNumberId");
+
+                    b.HasIndex("RuleVersionId");
+
+                    b.HasIndex("StartHistoryId");
+
+                    b.HasIndex("TriggerHistoryId");
+
+                    b.HasIndex("WorkflowStatus", "DetectedAt");
+
+                    b.ToTable("Anomalies", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Anomalies.AnomalyNote", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AnomalyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NoteText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnomalyId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("AnomalyNotes", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Anomalies.AnomalyStatusHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AnomalyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChangedByUserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnomalyId");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.ToTable("AnomalyStatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Audit.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuditLogs", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
@@ -103,6 +284,586 @@ namespace BSIMS.Data.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Import.ImportBatch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DuplicateRows")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("FailedRows")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ImportStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ImportedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("InsertedRows")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TotalRows")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileHash");
+
+                    b.HasIndex("ImportedByUserId");
+
+                    b.ToTable("ImportBatches", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Import.ImportRowError", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ErrorMessage")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("ImportBatchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RawData")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SourceRowNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportBatchId");
+
+                    b.ToTable("ImportRowErrors", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Inventory.InventoryNumber", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CurrentStatusId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsBtcNumber")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastStatusChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("VanityCategory")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrentStatusId");
+
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique();
+
+                    b.ToTable("InventoryNumbers", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Inventory.StatusHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CustomerId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<long>("ImportBatchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InventoryNumberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("NumberTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PoolType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long>("SourceAuditId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SourceRowNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StatusId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportBatchId");
+
+                    b.HasIndex("NumberTypeId");
+
+                    b.HasIndex("SourceAuditId")
+                        .IsUnique();
+
+                    b.HasIndex("StatusId");
+
+                    b.HasIndex("InventoryNumberId", "ChangedAt", "SourceAuditId");
+
+                    b.ToTable("StatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Reference.AllowedTransition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FromStatusId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("ToStatusId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ToStatusId");
+
+                    b.HasIndex("FromStatusId", "ToStatusId")
+                        .IsUnique();
+
+                    b.ToTable("AllowedTransitions", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Reference.NumberType", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LineCategory")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("NumberTypes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            IsActive = true,
+                            LineCategory = "Mobile",
+                            Name = "Postpaid"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            IsActive = true,
+                            LineCategory = "Mobile",
+                            Name = "Prepaid"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "FlexiFree"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "PSTN"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "Voice Mail"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "Dummy"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "eFax"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "ISDN"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "TollFree National"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "TollFree International Outgoing"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            IsActive = true,
+                            LineCategory = "FixedLine",
+                            Name = "TollFree International Incoming"
+                        });
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Reference.Status", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Statuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "NEW",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "ASSIGNED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "QUARANTINED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "UNASSIGNED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "PORT_IN_NEW",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "TEMPORARY_ASSIGN",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Code = "QUARANTINED_REPATRIATED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Code = "REPATRIATED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Code = "QUARANTINED_PORT_OUT",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Code = "PORT_OUT",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Code = "SENT_TO_PAIR",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Code = "RELEASED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Code = "RESERVED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Code = "RANDOM",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Code = "WORK_IN_PROGRESS",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Code = "RETURNED",
+                            IsActive = true
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Code = "PORT_IN_TERMINATE",
+                            IsActive = true
+                        });
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.DetectionRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ExistingAnomalies")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("ImportBatchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("NewAnomalies")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NumbersEvaluated")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RunStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StartedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TriggerType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportBatchId");
+
+                    b.HasIndex("StartedByUserId");
+
+                    b.ToTable("DetectionRuns", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.Rule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("RuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("RuleType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("RuleCode")
+                        .IsUnique();
+
+                    b.ToTable("Rules", (string)null);
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.RuleVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ChangeReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ConfigurationJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("RuleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("RuleId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("RuleVersions", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -237,9 +998,97 @@ namespace BSIMS.Data.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("BSIMS.Models.ApplicationUser", b =>
+            modelBuilder.Entity("BSIMS.Models.Anomalies.Anomaly", b =>
                 {
-                    b.HasOne("BSIMS.Models.ApplicationUser", "CreatedByUser")
+                    b.HasOne("BSIMS.Models.Rules.DetectionRun", "DetectionRun")
+                        .WithMany()
+                        .HasForeignKey("DetectionRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Inventory.InventoryNumber", "InventoryNumber")
+                        .WithMany()
+                        .HasForeignKey("InventoryNumberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Rules.RuleVersion", "RuleVersion")
+                        .WithMany()
+                        .HasForeignKey("RuleVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Inventory.StatusHistory", "StartHistory")
+                        .WithMany()
+                        .HasForeignKey("StartHistoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BSIMS.Models.Inventory.StatusHistory", "TriggerHistory")
+                        .WithMany()
+                        .HasForeignKey("TriggerHistoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DetectionRun");
+
+                    b.Navigation("InventoryNumber");
+
+                    b.Navigation("RuleVersion");
+
+                    b.Navigation("StartHistory");
+
+                    b.Navigation("TriggerHistory");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Anomalies.AnomalyNote", b =>
+                {
+                    b.HasOne("BSIMS.Models.Anomalies.Anomaly", "Anomaly")
+                        .WithMany("Notes")
+                        .HasForeignKey("AnomalyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Anomaly");
+
+                    b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Anomalies.AnomalyStatusHistory", b =>
+                {
+                    b.HasOne("BSIMS.Models.Anomalies.Anomaly", "Anomaly")
+                        .WithMany("StatusChanges")
+                        .HasForeignKey("AnomalyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Anomaly");
+
+                    b.Navigation("ChangedByUser");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Audit.AuditLog", b =>
+                {
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Identity.ApplicationUser", b =>
+                {
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "CreatedByUser")
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -247,30 +1096,164 @@ namespace BSIMS.Data.Migrations
                     b.Navigation("CreatedByUser");
                 });
 
+            modelBuilder.Entity("BSIMS.Models.Import.ImportBatch", b =>
+                {
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "ImportedByUser")
+                        .WithMany()
+                        .HasForeignKey("ImportedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportedByUser");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Import.ImportRowError", b =>
+                {
+                    b.HasOne("BSIMS.Models.Import.ImportBatch", "ImportBatch")
+                        .WithMany("RowErrors")
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportBatch");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Inventory.InventoryNumber", b =>
+                {
+                    b.HasOne("BSIMS.Models.Reference.Status", "CurrentStatus")
+                        .WithMany()
+                        .HasForeignKey("CurrentStatusId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CurrentStatus");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Inventory.StatusHistory", b =>
+                {
+                    b.HasOne("BSIMS.Models.Import.ImportBatch", "ImportBatch")
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Inventory.InventoryNumber", "InventoryNumber")
+                        .WithMany("History")
+                        .HasForeignKey("InventoryNumberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Reference.NumberType", "NumberType")
+                        .WithMany()
+                        .HasForeignKey("NumberTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Reference.Status", "Status")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportBatch");
+
+                    b.Navigation("InventoryNumber");
+
+                    b.Navigation("NumberType");
+
+                    b.Navigation("Status");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Reference.AllowedTransition", b =>
+                {
+                    b.HasOne("BSIMS.Models.Reference.Status", "FromStatus")
+                        .WithMany()
+                        .HasForeignKey("FromStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Reference.Status", "ToStatus")
+                        .WithMany()
+                        .HasForeignKey("ToStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FromStatus");
+
+                    b.Navigation("ToStatus");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.DetectionRun", b =>
+                {
+                    b.HasOne("BSIMS.Models.Import.ImportBatch", "ImportBatch")
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "StartedByUser")
+                        .WithMany()
+                        .HasForeignKey("StartedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportBatch");
+
+                    b.Navigation("StartedByUser");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.Rule", b =>
+                {
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.RuleVersion", b =>
+                {
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BSIMS.Models.Rules.Rule", "Rule")
+                        .WithMany("Versions")
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Rule");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("BSIMS.Models.ApplicationUser", null)
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("BSIMS.Models.ApplicationUser", null)
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -279,23 +1262,45 @@ namespace BSIMS.Data.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("BSIMS.Models.ApplicationUser", null)
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("BSIMS.Models.ApplicationUser", null)
+                    b.HasOne("BSIMS.Models.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Anomalies.Anomaly", b =>
+                {
+                    b.Navigation("Notes");
+
+                    b.Navigation("StatusChanges");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Import.ImportBatch", b =>
+                {
+                    b.Navigation("RowErrors");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Inventory.InventoryNumber", b =>
+                {
+                    b.Navigation("History");
+                });
+
+            modelBuilder.Entity("BSIMS.Models.Rules.Rule", b =>
+                {
+                    b.Navigation("Versions");
                 });
 #pragma warning restore 612, 618
         }
