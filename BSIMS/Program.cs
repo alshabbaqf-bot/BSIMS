@@ -1,5 +1,6 @@
 using BSIMS.Data;
 using BSIMS.Models;
+using BSIMS.Models.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
