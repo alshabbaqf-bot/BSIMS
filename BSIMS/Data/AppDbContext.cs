@@ -20,19 +20,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<ImportRowError> ImportRowErrors => Set<ImportRowError>();
     
+    // Rules and detection
+    public DbSet<Rule> Rules => Set<Rule>();
+    public DbSet<RuleVersion> RuleVersions => Set<RuleVersion>();
+    public DbSet<DetectionRun> DetectionRuns => Set<DetectionRun>();
+
+    // Anomalies and investigation
+    public DbSet<Anomaly> Anomalies => Set<Anomaly>();
+    public DbSet<AnomalyNote> AnomalyNotes => Set<AnomalyNote>();
+    public DbSet<AnomalyStatusHistory> AnomalyStatusHistory => Set<AnomalyStatusHistory>();
+
+    // Audit
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    
     protected override void OnModelCreating(ModelBuilder builder)
     {
         // Identity mappings must be configured before they are customized below.
         base.OnModelCreating(builder);
-
-        builder.Entity<ApplicationUser>(entity =>
-        {
-            entity.ToTable("Users");
-            entity.Property(u => u.FullName).HasMaxLength(150);
-            entity.HasOne(u => u.CreatedByUser)
-                .WithMany()
-                .HasForeignKey(u => u.CreatedByUserId);
-        });
 
         // Drop the AspNet prefix. Claims, logins, tokens and role claims are unused but required by Identity.
         builder.Entity<IdentityRole>().ToTable("Roles");
