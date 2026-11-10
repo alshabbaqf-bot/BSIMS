@@ -2,6 +2,7 @@ using BSIMS.Data;
 using BSIMS.Data.Seed;
 using BSIMS.Models;
 using BSIMS.Models.Identity;
+using BSIMS.Services.Audit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
+
+builder.Services.AddScoped<IAuditService, AuditService>();
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
