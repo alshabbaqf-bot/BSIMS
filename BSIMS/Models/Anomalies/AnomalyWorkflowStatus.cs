@@ -1,6 +1,6 @@
 namespace BSIMS.Models.Anomalies;
 
-/// <summary>Investigation state of an anomaly (FR5).</summary>
+/// <summary>Investigation state of an anomaly.</summary>
 public enum AnomalyWorkflowStatus
 {
     New,
