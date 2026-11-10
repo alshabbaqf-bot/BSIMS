@@ -8,9 +8,10 @@ using Microsoft.EntityFrameworkCore;
 namespace BSIMS.Data.Seed;
 
 /// <summary>
-/// Seeds data that cannot be part of a migration: roles, the first Admin user,
-/// allowed transitions and the initial rule versions. Each step skips itself
-/// when its data already exists, so it is safe to run on every start.
+/// Seeds data that is better created at runtime than in a migration: roles, the first Admin user
+/// (password hashed by Identity, credentials from configuration), allowed transitions and the
+/// initial rule versions. Each step skips itself when its data already exists, so it is safe to
+/// run on every start.
 /// </summary>
 public static class DbSeeder
 {
