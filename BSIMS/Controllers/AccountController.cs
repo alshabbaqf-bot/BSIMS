@@ -111,7 +111,7 @@ public class AccountController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        // Read the id before signing out; afterwards the request no longer has a user.
+        // Read the id before signing out; afterward the request no longer has a user.
         var userId = userManager.GetUserId(User);
 
         await signInManager.SignOutAsync();
@@ -126,7 +126,7 @@ public class AccountController(
     [AllowAnonymous]
     public IActionResult AccessDenied() => View();
 
-    /// <summary>Adds the generic error and redisplays the form.</summary>
+    /// <summary>Adds the generic error and redisplay the form.</summary>
     private IActionResult InvalidLogin(LoginViewModel model)
     {
         ModelState.AddModelError(string.Empty, InvalidLoginMessage);
