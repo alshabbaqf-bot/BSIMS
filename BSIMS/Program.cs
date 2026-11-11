@@ -4,6 +4,7 @@ using BSIMS.Models;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
 using BSIMS.Services.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,8 +30,6 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     .AddDefaultTokenProviders()
     .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
-builder.Services.AddScoped<IAuditService, AuditService>();
-
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
@@ -42,6 +41,17 @@ builder.Services.ConfigureApplicationCookie(options =>
     // cookie while the user is active, so active work is not interrupted.
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = true;
+});
+
+builder.Services.AddScoped<IAuditService, AuditService>();
+
+// Secure by default (NFR3): every endpoint requires a signed-in user unless it is
+// marked [AllowAnonymous]. Role checks are added per controller with [Authorize(Roles = ...)].
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
 });
 
 builder.Services.AddControllersWithViews();
@@ -68,7 +78,8 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+// CSS, JavaScript and images must load on the login page, before the user signs in.
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
         name: "default",
