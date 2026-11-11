@@ -13,11 +13,6 @@ public class HomeController : Controller
         return View();
     }
 
-    public IActionResult Privacy()
-    {
-        return View();
-    }
-
     /// <summary>Shows the generic error page.</summary>
     /// <remarks>Anonymous, so an error during sign-in can still be displayed.</remarks>
     [AllowAnonymous]
