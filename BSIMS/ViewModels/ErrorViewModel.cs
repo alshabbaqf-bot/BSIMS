@@ -1,4 +1,4 @@
-namespace BSIMS.Models;
+namespace BSIMS.ViewModels;
 
 public class ErrorViewModel
 {

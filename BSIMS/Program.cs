@@ -1,19 +1,24 @@
 using BSIMS.Data;
 using BSIMS.Data.Seed;
-using BSIMS.Models;
 using BSIMS.Models.Identity;
+using BSIMS.Services.Audit;
+using BSIMS.Services.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ---------- Services ----------
+
+// Database
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                        ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+// Identity: users, roles, sign-in cookie and claims
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     {
         options.User.RequireUniqueEmail = false;        // Users sign in with a username; email is optional.
@@ -24,20 +29,41 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         options.Lockout.AllowedForNewUsers = true;
     })
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
+// Must come after AddIdentity, otherwise Identity's defaults overwrite these settings.
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
     options.LogoutPath = "/Account/Logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
-    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    
+    // Idle timeout: users who are inactive for 30 minutes must sign in again
+    // (OWASP range for lower-risk applications). Sliding expiration renews the
+    // cookie while the user is active, so active work is not interrupted.
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = true;
 });
 
+// Authorization (Secure by default): every endpoint requires a signed-in user unless it is
+// marked [AllowAnonymous]. Role checks are added per controller with [Authorize(Roles = ...)].
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
+// MVC
 builder.Services.AddControllersWithViews();
 
+// Application services
+builder.Services.AddScoped<IAuditService, AuditService>();
+
 var app = builder.Build();
+
+// ---------- Start-up ----------
 
 // Seed roles, the first Admin, allowed transitions and rules. Each step skips itself if already done.
 using (var scope = app.Services.CreateScope())
@@ -45,7 +71,8 @@ using (var scope = app.Services.CreateScope())
     await DbSeeder.SeedAsync(scope.ServiceProvider);
 }
 
-// Configure the HTTP request pipeline.
+// ---------- HTTP pipeline ----------
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -59,7 +86,8 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+// CSS, JavaScript and images must load on the login page, before the user signs in.
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
         name: "default",
