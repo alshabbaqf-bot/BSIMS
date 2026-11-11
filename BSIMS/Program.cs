@@ -1,6 +1,5 @@
 using BSIMS.Data;
 using BSIMS.Data.Seed;
-using BSIMS.Models;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
 using BSIMS.Services.Identity;
@@ -10,13 +9,16 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ---------- Services ----------
+
+// Database
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                        ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+// Identity: users, roles, sign-in cookie and claims
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     {
         options.User.RequireUniqueEmail = false;        // Users sign in with a username; email is optional.
@@ -30,6 +32,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     .AddDefaultTokenProviders()
     .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
+// Must come after AddIdentity, otherwise Identity's defaults overwrite these settings.
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
@@ -43,9 +46,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
-builder.Services.AddScoped<IAuditService, AuditService>();
-
-// Secure by default (NFR3): every endpoint requires a signed-in user unless it is
+// Authorization (Secure by default): every endpoint requires a signed-in user unless it is
 // marked [AllowAnonymous]. Role checks are added per controller with [Authorize(Roles = ...)].
 builder.Services.AddAuthorization(options =>
 {
@@ -54,9 +55,15 @@ builder.Services.AddAuthorization(options =>
         .Build();
 });
 
+// MVC
 builder.Services.AddControllersWithViews();
 
+// Application services
+builder.Services.AddScoped<IAuditService, AuditService>();
+
 var app = builder.Build();
+
+// ---------- Start-up ----------
 
 // Seed roles, the first Admin, allowed transitions and rules. Each step skips itself if already done.
 using (var scope = app.Services.CreateScope())
@@ -64,7 +71,8 @@ using (var scope = app.Services.CreateScope())
     await DbSeeder.SeedAsync(scope.ServiceProvider);
 }
 
-// Configure the HTTP request pipeline.
+// ---------- HTTP pipeline ----------
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
