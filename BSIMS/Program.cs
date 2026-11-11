@@ -3,6 +3,7 @@ using BSIMS.Data.Seed;
 using BSIMS.Models;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
+using BSIMS.Services.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         options.Lockout.AllowedForNewUsers = true;
     })
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
 builder.Services.AddScoped<IAuditService, AuditService>();
 
@@ -34,7 +36,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.LogoutPath = "/Account/Logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
-    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    
+    // Idle timeout: users who are inactive for 30 minutes must sign in again
+    // (OWASP range for lower-risk applications). Sliding expiration renews the
+    // cookie while the user is active, so active work is not interrupted.
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = true;
 });
 

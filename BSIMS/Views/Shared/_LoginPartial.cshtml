@@ -1,9 +1,12 @@
 @* Signed-in user's name and the sign-out button, shown on the right of the navbar. *@
 @if (User.Identity?.IsAuthenticated == true)
 {
+    // Falls back to the username for cookies issued before the full-name claim existed.
+    var displayName = User.FindFirst(AppClaimTypes.FullName)?.Value ?? User.Identity.Name;
+
     <ul class="navbar-nav align-items-sm-center">
         <li class="nav-item">
-            <span class="navbar-text me-sm-3">@User.Identity.Name</span>
+            <span class="navbar-text me-sm-3" title="@User.Identity.Name">@displayName</span>
         </li>
         <li class="nav-item">
             @* Sign-out is a POST with an anti-forgery token, so a link on another site cannot sign the user out. *@
