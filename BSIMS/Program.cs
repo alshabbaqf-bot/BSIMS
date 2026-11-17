@@ -80,6 +80,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Empty error responses (e.g. 404) show a friendly page instead of a blank one.
+app.UseStatusCodePagesWithReExecute("/Home/HttpStatus/{0}");
+
 app.UseHttpsRedirection();
 app.UseRouting();
 
