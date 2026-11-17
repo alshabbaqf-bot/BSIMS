@@ -115,7 +115,7 @@ public static class DbSeeder
                 "A number moved between two statuses that the lifecycle does not allow.",
                 """{ "excludedStatusIds": [6, 7, 8, 16] }"""),
 
-            CreateRule(adminId, "QUARANTINE_EARLY_RELEASE", "Early release from quarantine",
+            CreateRule(adminId, "QUARANTINE_EARLY_EXIT", "Early exit from quarantine",
                 RuleType.QuarantineDuration, Severity.High,
                 "A number left quarantine before the minimum period for a BTC mobile, BTC fixed-line or non-BTC number.",
                 """{ "mobileDays": 90, "fixedLineDays": 180, "nonBtcDays": 30 }"""),
