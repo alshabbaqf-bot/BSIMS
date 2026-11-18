@@ -63,6 +63,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<IAuditService, AuditService>();
 
 builder.Services.AddScoped<IImportService, ImportService>();
+builder.Services.AddSingleton<CsvFileReader>();
 
 var app = builder.Build();
 
