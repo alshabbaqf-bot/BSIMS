@@ -3,6 +3,7 @@ using BSIMS.Data.Seed;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
 using BSIMS.Services.Identity;
+using BSIMS.Services.Import;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,8 @@ builder.Services.AddControllersWithViews();
 
 // Application services
 builder.Services.AddScoped<IAuditService, AuditService>();
+
+builder.Services.AddScoped<IImportService, ImportService>();
 
 var app = builder.Build();
 
