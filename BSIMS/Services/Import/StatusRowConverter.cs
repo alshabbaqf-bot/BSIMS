@@ -4,7 +4,7 @@ using BSIMS.Services.Inventory;
 namespace BSIMS.Services.Import;
 
 /// <summary>
-/// Converts one text row of the extract into a typed <see cref="StatusChangeRow"/>.
+/// Converts one text row of the extract into a typed <see cref="ParsedRow"/>.
 /// </summary>
 public static class StatusRowConverter
 {
@@ -22,7 +22,7 @@ public static class StatusRowConverter
 
     /// <summary>Converts a data row (not the header) into typed values.</summary>
     /// <exception cref="FormatException">A value is missing or has the wrong format.</exception>
-    public static StatusChangeRow Convert(TextRow row)
+    public static ParsedRow Convert(TextRow row)
     {
         var fields = row.Fields;
 
@@ -34,7 +34,7 @@ public static class StatusRowConverter
             .FromUnixTimeSeconds(ParseLong(fields[ModifiedTimeIndex]))
             .UtcDateTime;
 
-        return new StatusChangeRow(
+        return new ParsedRow(
             LineNumber: row.LineNumber,
             AuditId: ParseLong(fields[AuditIdIndex]),
             PhoneNumber: phoneNumber,

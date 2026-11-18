@@ -14,7 +14,7 @@ namespace BSIMS.Services.Import;
 /// <param name="PoolType">Null when empty in the file.</param>
 /// <param name="IsBtcNumber">1 = Batelco number, 0 = ported-in/other.</param>
 /// <param name="VanityCategory">Null = non-vanity number.</param>
-public sealed record StatusChangeRow(
+public sealed record ParsedRow(
     int LineNumber,
     long AuditId,
     string PhoneNumber,

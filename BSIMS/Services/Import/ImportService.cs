@@ -65,7 +65,7 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
     /// from the database, or newly created (added to the change tracker, saved later).
     /// </summary>
     private async Task<InventoryNumber> FindOrCreateNumberAsync(
-        StatusChangeRow row, Dictionary<string, InventoryNumber> numbersByPhone)
+        ParsedRow row, Dictionary<string, InventoryNumber> numbersByPhone)
     {
         // A new number is not in the database until SaveChanges, so numbers seen
         // earlier in this file must be remembered here, or they would be created twice.
