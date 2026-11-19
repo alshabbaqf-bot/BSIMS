@@ -11,13 +11,16 @@
 
     <dt class="col-sm-3">Status</dt>
     <dd class="col-sm-9">@Model.Status</dd>
+    
+    <dt class="col-sm-3">Started</dt>
+    <dd class="col-sm-9">@BahrainTime.FromUtc(Model.StartedAt).ToString("yyyy-MM-dd HH:mm:ss")</dd>
 
-    @* (for me) Shown in UTC for now; Bahrain time comes in Step 14. *@
-    <dt class="col-sm-3">Started (UTC)</dt>
-    <dd class="col-sm-9">@Model.StartedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
-
-    <dt class="col-sm-3">Completed (UTC)</dt>
-    <dd class="col-sm-9">@(Model.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "–")</dd>
+    <dt class="col-sm-3">Completed</dt>
+    <dd class="col-sm-9">
+        @(Model.CompletedAt is { } completedAt
+            ? BahrainTime.FromUtc(completedAt).ToString("yyyy-MM-dd HH:mm:ss")
+            : "–")
+    </dd>
 </dl>
 
 <table class="table table-sm w-auto">
