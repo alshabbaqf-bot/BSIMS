@@ -20,6 +20,42 @@ public static class StatusRowConverter
     private const int IsBtcNumberIndex = 7;
     private const int VanityCategoryIndex = 8;
 
+    /// <summary>
+    /// Checks the header row and returns each column's position, found by name (any order).
+    /// The header must contain every expected column exactly once and nothing else.
+    /// </summary>
+    /// <exception cref="InvalidImportFileException">The header is missing, repeating or adding columns.</exception>
+    public static IReadOnlyDictionary<string, int> ReadHeader(TextRow header)
+    {
+        // Case-insensitive: "audit_id" (e.g. a PostgreSQL export) is accepted as AUDIT_ID.
+        var positions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var problems = new List<string>();
+
+        for (var index = 0; index < header.Fields.Count; index++)
+        {
+            var name = header.Fields[index];
+
+            if (name.Length == 0)
+                problems.Add($"column {index + 1} has no name");
+            else if (!StatusHistoryFileColumns.All.Contains(name, StringComparer.OrdinalIgnoreCase))
+                problems.Add($"unexpected column \"{name}\"");
+            else if (!positions.TryAdd(name, index))
+                problems.Add($"column {name} appears more than once");
+        }
+
+        var missing = StatusHistoryFileColumns.All.Where(column => !positions.ContainsKey(column)).ToList();
+        if (missing.Count > 0)
+            problems.Add($"missing {string.Join(", ", missing)}");
+
+        // All problems are reported together, so the user can fix the file in one go.
+        if (problems.Count > 0)
+            throw new InvalidImportFileException(
+                $"The header row is not valid: {string.Join("; ", problems)}. " +
+                $"Expected exactly these columns: {string.Join(", ", StatusHistoryFileColumns.All)}.");
+
+        return positions;
+    }
+    
     /// <summary>Converts a data row (not the header) into typed values.</summary>
     /// <exception cref="FormatException">A value is missing or has the wrong format.</exception>
     public static ParsedRow Convert(TextRow row)
