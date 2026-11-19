@@ -4,22 +4,10 @@ using BSIMS.Services.Inventory;
 namespace BSIMS.Services.Import;
 
 /// <summary>
-/// Converts one text row of the extract into a typed <see cref="ParsedRow"/>.
+/// Checks the header of the extract and converts each text row into a typed <see cref="ParsedRow"/>.
 /// </summary>
 public static class StatusRowConverter
 {
-    // (for me) Simplest version: fixed column positions (extract order) and exceptions on bad values.
-    // Step 6 reads the positions from the header row; Step 7 turns exceptions into row errors.
-    private const int AuditIdIndex = 0;
-    private const int PhoneNumberIndex = 1;
-    private const int StateIdIndex = 2;
-    private const int ModifiedTimeIndex = 3;
-    private const int NumberTypeIndex = 4;
-    private const int CustomerIdIndex = 5;
-    private const int PoolTypeIndex = 6;
-    private const int IsBtcNumberIndex = 7;
-    private const int VanityCategoryIndex = 8;
-
     /// <summary>
     /// Checks the header row and returns each column's position, found by name (any order).
     /// The header must contain every expected column exactly once and nothing else.
@@ -56,31 +44,35 @@ public static class StatusRowConverter
         return positions;
     }
     
-    /// <summary>Converts a data row (not the header) into typed values.</summary>
+    /// <summary>Converts a data row into typed values, finding each column by name.</summary>
+    /// <param name="positions">Column positions returned by <see cref="ReadHeader"/>.</param>
     /// <exception cref="FormatException">A value is missing or has the wrong format.</exception>
-    public static ParsedRow Convert(TextRow row)
+    public static ParsedRow Convert(TextRow row, IReadOnlyDictionary<string, int> positions)
     {
-        var fields = row.Fields;
+        // Looks a value up by column name, so the column order in the file does not matter.
+        string Field(string column) => row.Fields[positions[column]];
 
-        var phoneNumber = PhoneNumberNormalizer.Normalize(fields[PhoneNumberIndex])
-            ?? throw new FormatException($"Line {row.LineNumber}: invalid phone number.");
+        var phoneNumber = PhoneNumberNormalizer.Normalize(Field(StatusHistoryFileColumns.PhoneNumber))
+                          ?? throw new FormatException($"Line {row.LineNumber}: invalid phone number.");
 
         // MOD_T is Unix seconds; .UtcDateTime marks it as UTC, which Npgsql requires for timestamptz.
         var changedAtUtc = DateTimeOffset
-            .FromUnixTimeSeconds(ParseLong(fields[ModifiedTimeIndex]))
+            .FromUnixTimeSeconds(ParseLong(Field(StatusHistoryFileColumns.ModifiedTime)))
             .UtcDateTime;
 
         return new ParsedRow(
             LineNumber: row.LineNumber,
-            AuditId: ParseLong(fields[AuditIdIndex]),
+            AuditId: ParseLong(Field(StatusHistoryFileColumns.AuditId)),
             PhoneNumber: phoneNumber,
-            StateId: ParseInt(fields[StateIdIndex]),
+            StateId: ParseInt(Field(StatusHistoryFileColumns.StateId)),
             ChangedAtUtc: changedAtUtc,
-            NumberTypeId: ParseInt(fields[NumberTypeIndex]),
-            CustomerId: EmptyToNull(fields[CustomerIdIndex]),
-            PoolType: EmptyToNull(fields[PoolTypeIndex]),
-            IsBtcNumber: ParseFlag(fields[IsBtcNumberIndex], row.LineNumber),
-            VanityCategory: EmptyToNull(fields[VanityCategoryIndex]) is { } vanity ? ParseInt(vanity) : null);
+            NumberTypeId: ParseInt(Field(StatusHistoryFileColumns.NumberType)),
+            CustomerId: EmptyToNull(Field(StatusHistoryFileColumns.CustomerId)),
+            PoolType: EmptyToNull(Field(StatusHistoryFileColumns.PoolType)),
+            IsBtcNumber: ParseFlag(Field(StatusHistoryFileColumns.IsBtcNumber), row.LineNumber),
+            VanityCategory: EmptyToNull(Field(StatusHistoryFileColumns.VanityCategory)) is { } vanity
+                ? ParseInt(vanity)
+                : null);
     }
 
     // File data is parsed with InvariantCulture so the result never depends on server settings.

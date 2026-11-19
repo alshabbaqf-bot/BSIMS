@@ -12,6 +12,9 @@ namespace BSIMS.Services.Import;
 /// </summary>
 public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileReader) : IImportService
 {
+    // Matches the length of ImportBatches.ErrorMessage (varchar(1000)).
+    private const int ErrorMessageMaxLength = 1000;
+
     /// <inheritdoc />
     public async Task<long> ImportAsync(Stream fileStream, string fileName, string userId)
     {
@@ -20,46 +23,71 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
         var batch = new ImportBatch
         {
             FileName = fileName,
-            FileHash = string.Empty,   // (for me) temporary: the SHA-256 hash comes in Step 11
+            FileHash = string.Empty, // (for me) temporary: the SHA-256 hash comes in Step 11
             ImportedByUserId = userId,
             StartedAt = DateTime.UtcNow,
             ImportStatus = ImportStatus.Processing
         };
         dbContext.ImportBatches.Add(batch);
-        await dbContext.SaveChangesAsync();   // the database generates batch.Id here
+        await dbContext.SaveChangesAsync(); // the database generates batch.Id here
 
         var numbersByPhone = new Dictionary<string, InventoryNumber>();
 
-        // Skip(1): the first row is the header. (for me) Step 6 will check it instead of skipping it.
-        foreach (var textRow in csvFileReader.ReadRows(fileStream).Skip(1))
+        try
         {
-            batch.TotalRows++;
+            IReadOnlyDictionary<string, int>? positions = null;
 
-            var row = StatusRowConverter.Convert(textRow);
-            var number = await FindOrCreateNumberAsync(row, numbersByPhone);
-
-            dbContext.StatusHistory.Add(new StatusHistory
+            foreach (var textRow in csvFileReader.ReadRows(fileStream))
             {
-                SourceAuditId = row.AuditId,
-                InventoryNumber = number,      // object, not Id: a new number has no Id until saved
-                StatusId = row.StateId,
-                NumberTypeId = row.NumberTypeId,
-                CustomerId = row.CustomerId,
-                PoolType = row.PoolType,
-                ChangedAt = row.ChangedAtUtc,
-                ImportBatchId = batch.Id,      // already saved, so its Id is real
-                SourceRowNumber = row.LineNumber
-            });
-            batch.InsertedRows++;
+                // The first row is the header: check it once and remember each column's position.
+                if (positions is null)
+                {
+                    positions = StatusRowConverter.ReadHeader(textRow);
+                    continue;
+                }
+
+                batch.TotalRows++;
+
+                var row = StatusRowConverter.Convert(textRow, positions);
+                var number = await FindOrCreateNumberAsync(row, numbersByPhone);
+
+                dbContext.StatusHistory.Add(new StatusHistory
+                {
+                    SourceAuditId = row.AuditId,
+                    InventoryNumber = number, // object, not Id: a new number has no Id until saved
+                    StatusId = row.StateId,
+                    NumberTypeId = row.NumberTypeId,
+                    CustomerId = row.CustomerId,
+                    PoolType = row.PoolType,
+                    ChangedAt = row.ChangedAtUtc,
+                    ImportBatchId = batch.Id, // already saved, so its Id is real
+                    SourceRowNumber = row.LineNumber
+                });
+                batch.InsertedRows++;
+            }
+
+            // The loop never ran: not even a header row.
+            if (positions is null)
+                throw new InvalidImportFileException("The file is empty.");
+
+            batch.ImportStatus = ImportStatus.Completed;
+        }
+        catch (InvalidImportFileException exception)
+        {
+            // Whole-file problem the user can fix: record why, so the result page can show it.
+            // Other exceptions are technical and are deliberately not caught here.
+            batch.ImportStatus = ImportStatus.Failed;
+            batch.ErrorMessage = exception.Message.Length <= ErrorMessageMaxLength
+                ? exception.Message
+                : exception.Message[..ErrorMessageMaxLength];
         }
 
-        batch.ImportStatus = ImportStatus.Completed;
         batch.CompletedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
 
         return batch.Id;
     }
-    
+
     /// <summary>
     /// Returns the InventoryNumber for the row's phone number: from this import's cache,
     /// from the database, or newly created (added to the change tracker, saved later).
