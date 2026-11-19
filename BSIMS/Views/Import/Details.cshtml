@@ -1,0 +1,42 @@
+@model ImportDetailsViewModel
+@{
+    ViewData["Title"] = "Import result";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<dl class="row">
+    <dt class="col-sm-3">File</dt>
+    <dd class="col-sm-9">@Model.FileName</dd>
+
+    <dt class="col-sm-3">Status</dt>
+    <dd class="col-sm-9">@Model.Status</dd>
+
+    @* (for me) Shown in UTC for now; Bahrain time comes in Step 14. *@
+    <dt class="col-sm-3">Started (UTC)</dt>
+    <dd class="col-sm-9">@Model.StartedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+    <dt class="col-sm-3">Completed (UTC)</dt>
+    <dd class="col-sm-9">@(Model.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "–")</dd>
+</dl>
+
+<table class="table table-sm w-auto">
+    <thead>
+    <tr><th>Total rows</th><th>Inserted</th><th>Duplicates</th><th>Failed</th></tr>
+    </thead>
+    <tbody>
+    <tr>
+        <td>@Model.TotalRows</td>
+        <td>@Model.InsertedRows</td>
+        <td>@Model.DuplicateRows</td>
+        <td>@Model.FailedRows</td>
+    </tr>
+    </tbody>
+</table>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<a asp-action="Upload" class="btn btn-outline-primary">Import another file</a>
