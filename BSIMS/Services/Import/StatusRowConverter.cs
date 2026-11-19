@@ -1,10 +1,13 @@
 using System.Globalization;
 using BSIMS.Services.Inventory;
+using System.Diagnostics.CodeAnalysis;
+using Columns = BSIMS.Services.Import.StatusHistoryFileColumns;
 
 namespace BSIMS.Services.Import;
 
 /// <summary>
-/// Checks the header of the extract and converts each text row into a typed <see cref="ParsedRow"/>.
+/// Checks the header of the extract and converts each text row into a typed <see cref="ParsedRow"/>,
+/// collecting readable problems instead of throwing for bad values.
 /// </summary>
 public static class StatusRowConverter
 {
@@ -52,51 +55,63 @@ public static class StatusRowConverter
         return positions;
     }
     
-    /// <summary>Converts a data row into typed values, finding each column by name.</summary>
+    /// <summary>
+    /// Checks a data row and converts it to typed values, finding each column by name.
+    /// Returns false with every problem of the row when any value is invalid.
+    /// </summary>
     /// <param name="positions">Column positions returned by <see cref="ReadHeader"/>.</param>
-    /// <exception cref="FormatException">A value is missing or has the wrong format.</exception>
-    public static ParsedRow Convert(TextRow row, IReadOnlyDictionary<string, int> positions)
+    public static bool TryConvert(
+        TextRow row,
+        IReadOnlyDictionary<string, int> positions,
+        [NotNullWhen(true)] out ParsedRow? parsedRow,
+        [NotNullWhen(false)] out string? error)
     {
+        parsedRow = null;
+
+        // With a different number of values, fields cannot be matched to columns safely.
+        if (row.Fields.Count != positions.Count)
+        {
+            error = $"expected {positions.Count} values but found {row.Fields.Count}";
+            return false;
+        }
+
         // Looks a value up by column name, so the column order in the file does not matter.
         string Field(string column) => row.Fields[positions[column]];
 
-        var phoneNumber = PhoneNumberNormalizer.Normalize(Field(StatusHistoryFileColumns.PhoneNumber))
-                          ?? throw new FormatException($"Line {row.LineNumber}: invalid phone number.");
+        var problems = new List<string>();
 
-        // MOD_T is Unix seconds; .UtcDateTime marks it as UTC, which Npgsql requires for timestamptz.
-        var changedAtUtc = DateTimeOffset
-            .FromUnixTimeSeconds(ParseLong(Field(StatusHistoryFileColumns.ModifiedTime)))
-            .UtcDateTime;
+        var auditId = ReadRequiredLong(Field(Columns.AuditId), Columns.AuditId, problems);
+        var phoneNumber = ReadPhoneNumber(Field(Columns.PhoneNumber), problems);
+        var stateId = ReadRequiredInt(Field(Columns.StateId), Columns.StateId, problems);
+        var changedAtUtc = ReadChangeTime(Field(Columns.ModifiedTime), problems);
+        var numberTypeId = ReadRequiredInt(Field(Columns.NumberType), Columns.NumberType, problems);
+        var customerId = ReadOptionalText(Field(Columns.CustomerId), Columns.CustomerId, CustomerIdMaxLength, problems);
+        var poolType = ReadOptionalText(Field(Columns.PoolType), Columns.PoolType, PoolTypeMaxLength, problems);
+        var isBtcNumber = ReadFlag(Field(Columns.IsBtcNumber), problems);
+        var vanityCategory = ReadOptionalInt(Field(Columns.VanityCategory), Columns.VanityCategory, problems);
 
-        return new ParsedRow(
+        // All problems of the row are reported together.
+        if (problems.Count > 0)
+        {
+            error = string.Join("; ", problems);
+            return false;
+        }
+
+        // No problems, so every required value above has been set.
+        parsedRow = new ParsedRow(
             LineNumber: row.LineNumber,
-            AuditId: ParseLong(Field(StatusHistoryFileColumns.AuditId)),
-            PhoneNumber: phoneNumber,
-            StateId: ParseInt(Field(StatusHistoryFileColumns.StateId)),
-            ChangedAtUtc: changedAtUtc,
-            NumberTypeId: ParseInt(Field(StatusHistoryFileColumns.NumberType)),
-            CustomerId: EmptyToNull(Field(StatusHistoryFileColumns.CustomerId)),
-            PoolType: EmptyToNull(Field(StatusHistoryFileColumns.PoolType)),
-            IsBtcNumber: ParseFlag(Field(StatusHistoryFileColumns.IsBtcNumber), row.LineNumber),
-            VanityCategory: EmptyToNull(Field(StatusHistoryFileColumns.VanityCategory)) is { } vanity
-                ? ParseInt(vanity)
-                : null);
+            AuditId: auditId!.Value,
+            PhoneNumber: phoneNumber!,
+            StateId: stateId!.Value,
+            ChangedAtUtc: changedAtUtc!.Value,
+            NumberTypeId: numberTypeId!.Value,
+            CustomerId: customerId,
+            PoolType: poolType,
+            IsBtcNumber: isBtcNumber!.Value,
+            VanityCategory: vanityCategory);
+        error = null;
+        return true;
     }
-
-    // File data is parsed with InvariantCulture so the result never depends on server settings.
-    private static long ParseLong(string text) => long.Parse(text, CultureInfo.InvariantCulture);
-    private static int ParseInt(string text) => int.Parse(text, CultureInfo.InvariantCulture);
-
-    /// <summary>Optional columns: an empty cell means "no value" and is stored as NULL.</summary>
-    private static string? EmptyToNull(string text) => text.Length == 0 ? null : text;
-
-    /// <summary>IS_BTC_NUMBER is 1 (Batelco number) or 0 (ported-in/other).</summary>
-    private static bool ParseFlag(string text, int lineNumber) => text switch
-    {
-        "1" => true,
-        "0" => false,
-        _ => throw new FormatException($"Line {lineNumber}: IS_BTC_NUMBER must be 1 or 0.")
-    };
     
     // Each Read… helper returns the value, or null after adding a readable problem to the list.
     // They never throw: a bad value is expected in file data, not exceptional.

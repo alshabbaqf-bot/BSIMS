@@ -14,6 +14,9 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
 {
     // Matches the length of ImportBatches.ErrorMessage (varchar(1000)).
     private const int ErrorMessageMaxLength = 1000;
+    
+    // Matches the length of ImportRowErrors.ErrorMessage (varchar(500)).
+    private const int RowErrorMessageMaxLength = 500;
 
     /// <inheritdoc />
     public async Task<long> ImportAsync(Stream fileStream, string fileName, string userId)
@@ -48,7 +51,20 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
 
                 batch.TotalRows++;
 
-                var row = StatusRowConverter.Convert(textRow, positions);
+                if (!StatusRowConverter.TryConvert(textRow, positions, out var row, out var error))
+                {
+                    // Bad row: keep its line, original text and reason, then continue with the next row.
+                    dbContext.ImportRowErrors.Add(new ImportRowError
+                    {
+                        ImportBatchId = batch.Id,
+                        SourceRowNumber = textRow.LineNumber,
+                        RawData = textRow.RawLine,
+                        ErrorMessage = Shorten(error, RowErrorMessageMaxLength)
+                    });
+                    batch.FailedRows++;
+                    continue;
+                }
+                
                 var number = await FindOrCreateNumberAsync(row, numbersByPhone);
 
                 dbContext.StatusHistory.Add(new StatusHistory
@@ -70,16 +86,27 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
             if (positions is null)
                 throw new InvalidImportFileException("The file is empty.");
 
-            batch.ImportStatus = ImportStatus.Completed;
+            if (batch.FailedRows == 0)
+            {
+                batch.ImportStatus = ImportStatus.Completed;
+            }
+            else if (batch.InsertedRows > 0)
+            {
+                batch.ImportStatus = ImportStatus.CompletedWithErrors;
+            }
+            else
+            {
+                // Nothing usable was imported; Failed also allows the corrected file to be uploaded again.
+                batch.ImportStatus = ImportStatus.Failed;
+                batch.ErrorMessage = "None of the rows could be imported. See the row errors for the reasons.";
+            }
         }
         catch (InvalidImportFileException exception)
         {
             // Whole-file problem the user can fix: record why, so the result page can show it.
             // Other exceptions are technical and are deliberately not caught here.
             batch.ImportStatus = ImportStatus.Failed;
-            batch.ErrorMessage = exception.Message.Length <= ErrorMessageMaxLength
-                ? exception.Message
-                : exception.Message[..ErrorMessageMaxLength];
+            batch.ErrorMessage = Shorten(exception.Message, ErrorMessageMaxLength);
         }
 
         batch.CompletedAt = DateTime.UtcNow;
@@ -119,4 +146,8 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
         numbersByPhone[row.PhoneNumber] = number;
         return number;
     }
+    
+    /// <summary>Cuts a message to the database column length, so saving never fails on a long text.</summary>
+    private static string Shorten(string text, int maxLength) =>
+        text.Length <= maxLength ? text : text[..maxLength];
 }
