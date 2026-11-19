@@ -33,6 +33,10 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
         };
         dbContext.ImportBatches.Add(batch);
         await dbContext.SaveChangesAsync(); // the database generates batch.Id here
+        
+        // Valid lookup codes, loaded once per import; HashSet answers "is it known?" instantly.
+        var knownStatusIds = (await dbContext.Statuses.Select(status => status.Id).ToListAsync()).ToHashSet();
+        var knownNumberTypeIds = (await dbContext.NumberTypes.Select(type => type.Id).ToListAsync()).ToHashSet();
 
         var numbersByPhone = new Dictionary<string, InventoryNumber>();
 
@@ -53,15 +57,16 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
 
                 if (!StatusRowConverter.TryConvert(textRow, positions, out var row, out var error))
                 {
-                    // Bad row: keep its line, original text and reason, then continue with the next row.
-                    dbContext.ImportRowErrors.Add(new ImportRowError
-                    {
-                        ImportBatchId = batch.Id,
-                        SourceRowNumber = textRow.LineNumber,
-                        RawData = textRow.RawLine,
-                        ErrorMessage = Shorten(error, RowErrorMessageMaxLength)
-                    });
-                    batch.FailedRows++;
+                    AddRowError(batch, textRow, error);
+                    continue;
+                }
+
+                // Unknown codes would break the foreign keys and make the whole save fail,
+                // so they are caught here and fail only their own row.
+                var unknownCodes = FindUnknownCodes(row, knownStatusIds, knownNumberTypeIds);
+                if (unknownCodes is not null)
+                {
+                    AddRowError(batch, textRow, unknownCodes);
                     continue;
                 }
                 
@@ -145,6 +150,34 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
 
         numbersByPhone[row.PhoneNumber] = number;
         return number;
+    }
+    
+    /// <summary>Stores a row that could not be imported (line, original text, reason) and counts it.</summary>
+    private void AddRowError(ImportBatch batch, TextRow textRow, string error)
+    {
+        dbContext.ImportRowErrors.Add(new ImportRowError
+        {
+            ImportBatchId = batch.Id,
+            SourceRowNumber = textRow.LineNumber,
+            RawData = textRow.RawLine,
+            ErrorMessage = Shorten(error, RowErrorMessageMaxLength)
+        });
+        batch.FailedRows++;
+    }
+
+    /// <summary>Returns the unknown lookup codes of a row, or null when both are known.</summary>
+    private static string? FindUnknownCodes(
+        ParsedRow row, HashSet<int> knownStatusIds, HashSet<int> knownNumberTypeIds)
+    {
+        var problems = new List<string>();
+
+        if (!knownStatusIds.Contains(row.StateId))
+            problems.Add($"{StatusHistoryFileColumns.StateId} {row.StateId} is not a known status");
+
+        if (!knownNumberTypeIds.Contains(row.NumberTypeId))
+            problems.Add($"{StatusHistoryFileColumns.NumberType} {row.NumberTypeId} is not a known number type");
+
+        return problems.Count == 0 ? null : string.Join("; ", problems);
     }
     
     /// <summary>Cuts a message to the database column length, so saving never fails on a long text.</summary>
