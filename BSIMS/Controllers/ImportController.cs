@@ -17,6 +17,9 @@ public sealed class ImportController(
     UserManager<ApplicationUser> userManager,
     AppDbContext dbContext) : Controller
 {
+    // Enough to fix a file; all row errors stay stored in the database.
+    private const int MaxRowErrorsShown = 200;
+    
     [HttpGet]
     public IActionResult Upload() => View(new UploadViewModel());
 
@@ -57,7 +60,12 @@ public sealed class ImportController(
                 batch.InsertedRows,
                 batch.DuplicateRows,
                 batch.FailedRows,
-                batch.ErrorMessage))
+                batch.ErrorMessage,
+                batch.RowErrors
+                    .OrderBy(error => error.SourceRowNumber)
+                    .Take(MaxRowErrorsShown)
+                    .Select(error => new RowErrorViewModel(error.SourceRowNumber, error.RawData, error.ErrorMessage))
+                    .ToList()))
             .FirstOrDefaultAsync();
 
         return model is null ? NotFound() : View(model);

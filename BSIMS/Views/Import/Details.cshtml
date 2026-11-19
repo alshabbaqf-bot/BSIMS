@@ -42,4 +42,35 @@
     <div class="alert alert-danger">@Model.ErrorMessage</div>
 }
 
+@if (Model.RowErrors.Count > 0)
+{
+    <h2 class="h4 mt-4">Rows not imported</h2>
+    <p class="text-muted">
+        @if (Model.FailedRows > Model.RowErrors.Count)
+        {
+            <text>Showing the first @Model.RowErrors.Count of @Model.FailedRows rows that could not be imported.</text>
+        }
+        else
+        {
+            <text>@Model.FailedRows row(s) could not be imported. Fix them in the file and import it again.</text>
+        }
+    </p>
+
+    <table class="table table-sm table-striped">
+        <thead>
+        <tr><th>Line</th><th>Problem</th><th>Original row</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var error in Model.RowErrors)
+        {
+            <tr>
+                <td>@error.LineNumber</td>
+                <td>@error.ErrorMessage</td>
+                <td><code class="text-break">@error.RawData</code></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
 <a asp-action="Upload" class="btn btn-outline-primary">Import another file</a>

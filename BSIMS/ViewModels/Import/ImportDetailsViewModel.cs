@@ -13,4 +13,5 @@ public sealed record ImportDetailsViewModel(
     int InsertedRows,
     int DuplicateRows,
     int FailedRows,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    IReadOnlyList<RowErrorViewModel> RowErrors);
