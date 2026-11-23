@@ -66,6 +66,7 @@ builder.Services.AddScoped<IImportService, ImportService>();
 
 // One registration per file format; ImportService receives all of them and picks by extension.
 builder.Services.AddSingleton<ITabularFileReader, CsvFileReader>();
+builder.Services.AddSingleton<ITabularFileReader, ExcelFileReader>();
 
 var app = builder.Build();
 
