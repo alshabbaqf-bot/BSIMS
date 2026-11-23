@@ -10,7 +10,7 @@ namespace BSIMS.Services.Import;
 /// then saves the rows as StatusHistory (and new InventoryNumbers).
 /// Scoped, because it uses the request's DbContext.
 /// </summary>
-public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileReader) : IImportService
+public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFileReader> fileReaders) : IImportService
 {
     // Matches the length of ImportBatches.ErrorMessage (varchar(1000)).
     private const int ErrorMessageMaxLength = 1000;
@@ -44,7 +44,9 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
         {
             IReadOnlyDictionary<string, int>? positions = null;
 
-            foreach (var textRow in csvFileReader.ReadRows(fileStream))
+            var reader = GetReader(fileName);
+
+            foreach (var textRow in reader.ReadRows(fileStream))
             {
                 // The first row is the header: check it once and remember each column's position.
                 if (positions is null)
@@ -178,6 +180,17 @@ public sealed class ImportService(AppDbContext dbContext, CsvFileReader csvFileR
             problems.Add($"{StatusHistoryFileColumns.NumberType} {row.NumberTypeId} is not a known number type");
 
         return problems.Count == 0 ? null : string.Join("; ", problems);
+    }
+    
+    /// <summary>Returns the reader for the file's extension; an unsupported type is a whole-file problem.</summary>
+    private ITabularFileReader GetReader(string fileName)
+    {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+
+        return fileReaders.FirstOrDefault(reader => reader.Extensions.Contains(extension))
+               ?? throw new InvalidImportFileException(
+                   $"Files of type \"{extension}\" cannot be imported. " +
+                   $"Supported types: {string.Join(", ", fileReaders.SelectMany(reader => reader.Extensions))}");
     }
     
     /// <summary>Cuts a message to the database column length, so saving never fails on a long text.</summary>

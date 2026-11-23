@@ -63,7 +63,9 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<IAuditService, AuditService>();
 
 builder.Services.AddScoped<IImportService, ImportService>();
-builder.Services.AddSingleton<CsvFileReader>();
+
+// One registration per file format; ImportService receives all of them and picks by extension.
+builder.Services.AddSingleton<ITabularFileReader, CsvFileReader>();
 
 var app = builder.Build();
 

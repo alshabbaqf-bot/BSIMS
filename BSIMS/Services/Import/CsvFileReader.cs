@@ -9,14 +9,19 @@ namespace BSIMS.Services.Import;
 /// Reads a CSV file row by row and returns each row as text fields.
 /// Does no validation: checking and converting is the parser's job.
 /// </summary>
-public sealed class CsvFileReader
+public sealed class CsvFileReader : ITabularFileReader
 {
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> Extensions { get; } = [".csv"];
+    
     /// <summary>
     /// Reads all rows (including the header row) lazily, one at a time.
     /// The caller owns <paramref name="stream"/> and is responsible for closing it.
     /// </summary>
-    public IEnumerable<TextRow> ReadRows(Stream stream)
+    public IEnumerable<TextRow> ReadRows(Stream stream) 
     {
+        
+        
         // InvariantCulture: comma delimiter and "." decimals, whatever the server's regional settings.
         var configuration = new CsvConfiguration(CultureInfo.InvariantCulture)
         {
