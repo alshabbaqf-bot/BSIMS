@@ -39,6 +39,8 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
         var knownNumberTypeIds = (await dbContext.NumberTypes.Select(type => type.Id).ToListAsync()).ToHashSet();
 
         var numbersByPhone = new Dictionary<string, InventoryNumber>();
+        
+        var seenAuditIds = new HashSet<long>();
 
         try
         {
@@ -60,6 +62,15 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                 if (!StatusRowConverter.TryConvert(textRow, positions, out var row, out var error))
                 {
                     AddRowError(batch, textRow, error);
+                    continue;
+                }
+                
+                // Same AUDIT_ID earlier in this file, or already stored by an earlier import:
+                // the change is already known, so it is counted, not stored again (overlaps and retries are safe).
+                if (!seenAuditIds.Add(row.AuditId) ||
+                    await dbContext.StatusHistory.AnyAsync(history => history.SourceAuditId == row.AuditId))
+                {
+                    batch.DuplicateRows++;
                     continue;
                 }
 
