@@ -25,7 +25,7 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
     /// <inheritdoc />
     public async Task<ImportResult> ImportAsync(Stream fileStream, string fileName, string userId)
     {
-        // Fingerprint of the content, not the name: a renamed copy is recognised, a new file with the same name is not.
+        // Fingerprint of the content, not the name: a renamed copy is recognized, a new file with the same name is not.
         var fileHash = await ComputeHashAsync(fileStream);
 
         // Only successful imports block; a Failed file can be corrected and uploaded again.
@@ -86,10 +86,9 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                     continue;
                 }
                 
-                // Same AUDIT_ID earlier in this file, or already stored by an earlier import:
-                // the change is already known, so it is counted, not stored again (overlaps and retries are safe).
-                if (!seenAuditIds.Add(row.AuditId) ||
-                    await dbContext.StatusHistory.AnyAsync(history => history.SourceAuditId == row.AuditId))
+                // Repeated inside this file: the first occurrence is kept.
+                // (Rows already stored by earlier imports are found per chunk in SaveChunkAsync.)
+                if (!seenAuditIds.Add(row.AuditId))
                 {
                     batch.DuplicateRows++;
                     continue;
@@ -103,22 +102,6 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                     AddRowError(batch, textRow, unknownCodes);
                     continue;
                 }
-                
-                var number = await FindOrCreateNumberAsync(row, numbersByPhone);
-
-                dbContext.StatusHistory.Add(new StatusHistory
-                {
-                    SourceAuditId = row.AuditId,
-                    InventoryNumber = number, // object, not Id: a new number has no Id until saved
-                    StatusId = row.StateId,
-                    NumberTypeId = row.NumberTypeId,
-                    CustomerId = row.CustomerId,
-                    PoolType = row.PoolType,
-                    ChangedAt = row.ChangedAtUtc,
-                    ImportBatchId = batch.Id, // already saved, so its Id is real
-                    SourceRowNumber = row.LineNumber
-                });
-                batch.InsertedRows++;
 
                 chunk.Add(row);
             }
@@ -177,19 +160,7 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
 
             var newRows = chunk.Where(row => !storedAuditIds.Contains(row.AuditId)).ToList();
             batch.DuplicateRows += chunk.Count - newRows.Count;
-
-        if (number is null)
-        {
-            number = new InventoryNumber
-            {
-                PhoneNumber = row.PhoneNumber,
-                IsBtcNumber = row.IsBtcNumber,
-                VanityCategory = row.VanityCategory,
-                CreatedAt = DateTime.UtcNow
-                // (for me) CurrentStatusId / LastStatusChangedAt stay null until Step 13 (cache).
-            };
-            dbContext.InventoryNumbers.Add(number);
-        }
+            
             // Query 2: the numbers of this chunk that already exist; missing ones are created below.
             var phoneNumbers = newRows.Select(row => row.PhoneNumber).Distinct().ToList();
             var numbersByPhone = await dbContext.InventoryNumbers
