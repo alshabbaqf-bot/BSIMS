@@ -18,6 +18,9 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
     
     // Matches the length of ImportRowErrors.ErrorMessage (varchar(500)).
     private const int RowErrorMessageMaxLength = 500;
+    
+    // Rows saved per round trip: big enough to save queries, small enough to keep memory low.
+    private const int ChunkSize = 1000;
 
     /// <inheritdoc />
     public async Task<ImportResult> ImportAsync(Stream fileStream, string fileName, string userId)
@@ -53,14 +56,13 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
         var knownStatusIds = (await dbContext.Statuses.Select(status => status.Id).ToListAsync()).ToHashSet();
         var knownNumberTypeIds = (await dbContext.NumberTypes.Select(type => type.Id).ToListAsync()).ToHashSet();
 
-        var numbersByPhone = new Dictionary<string, InventoryNumber>();
-        
+        // AUDIT_IDs seen in this file (the database cannot see rows that are not saved yet).
         var seenAuditIds = new HashSet<long>();
+        var chunk = new List<ParsedRow>(ChunkSize);
 
         try
         {
             IReadOnlyDictionary<string, int>? positions = null;
-
             var reader = GetReader(fileName);
 
             foreach (var textRow in reader.ReadRows(fileStream))
@@ -71,6 +73,10 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                     positions = StatusRowConverter.ReadHeader(textRow);
                     continue;
                 }
+
+                // Every 1,000 data rows: save what was collected and empty the change tracker.
+                if (batch.TotalRows > 0 && batch.TotalRows % ChunkSize == 0)
+                    await SaveChunkAsync(chunk, batch);
 
                 batch.TotalRows++;
 
@@ -113,11 +119,15 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                     SourceRowNumber = row.LineNumber
                 });
                 batch.InsertedRows++;
+
+                chunk.Add(row);
             }
 
             // The loop never ran: not even a header row.
             if (positions is null)
                 throw new InvalidImportFileException("The file is empty.");
+
+            await SaveChunkAsync(chunk, batch);   // the last, partly filled chunk
 
             if (batch.FailedRows == 0)
             {
@@ -149,19 +159,24 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
     }
 
     /// <summary>
-    /// Returns the InventoryNumber for the row's phone number: from this import's cache,
-    /// from the database, or newly created (added to the change tracker, saved later).
+    /// Saves one chunk of valid rows with two queries and one save: skips AUDIT_IDs already stored,
+    /// finds or creates the numbers, adds the history and updates each number's current status.
+    /// Afterward the change tracker is emptied, so large files do not fill memory.
     /// </summary>
-    private async Task<InventoryNumber> FindOrCreateNumberAsync(
-        ParsedRow row, Dictionary<string, InventoryNumber> numbersByPhone)
+    private async Task SaveChunkAsync(List<ParsedRow> chunk, ImportBatch batch)
     {
-        // A new number is not in the database until SaveChanges, so numbers seen
-        // earlier in this file must be remembered here, or they would be created twice.
-        if (numbersByPhone.TryGetValue(row.PhoneNumber, out var knownNumber))
-            return knownNumber;
+        if (chunk.Count > 0)
+        {
+            // Query 1: which AUDIT_IDs of this chunk were stored by earlier imports? (one query, WHERE … = ANY)
+            var auditIds = chunk.Select(row => row.AuditId).ToList();
+            var storedAuditIds = (await dbContext.StatusHistory
+                    .Where(history => auditIds.Contains(history.SourceAuditId))
+                    .Select(history => history.SourceAuditId)
+                    .ToListAsync())
+                .ToHashSet();
 
-        var number = await dbContext.InventoryNumbers
-            .FirstOrDefaultAsync(n => n.PhoneNumber == row.PhoneNumber);
+            var newRows = chunk.Where(row => !storedAuditIds.Contains(row.AuditId)).ToList();
+            batch.DuplicateRows += chunk.Count - newRows.Count;
 
         if (number is null)
         {
@@ -175,9 +190,67 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
             };
             dbContext.InventoryNumbers.Add(number);
         }
+            // Query 2: the numbers of this chunk that already exist; missing ones are created below.
+            var phoneNumbers = newRows.Select(row => row.PhoneNumber).Distinct().ToList();
+            var numbersByPhone = await dbContext.InventoryNumbers
+                .Where(number => phoneNumbers.Contains(number.PhoneNumber))
+                .ToDictionaryAsync(number => number.PhoneNumber);
 
-        numbersByPhone[row.PhoneNumber] = number;
-        return number;
+            // Oldest first, so the newest change of a number ends up in its current-status cache.
+            foreach (var row in newRows.OrderBy(row => row.ChangedAtUtc).ThenBy(row => row.AuditId))
+            {
+                if (!numbersByPhone.TryGetValue(row.PhoneNumber, out var number))
+                {
+                    number = new InventoryNumber
+                    {
+                        PhoneNumber = row.PhoneNumber,
+                        IsBtcNumber = row.IsBtcNumber,
+                        VanityCategory = row.VanityCategory,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    dbContext.InventoryNumbers.Add(number);
+                    numbersByPhone[row.PhoneNumber] = number;   // later rows of the same number reuse this object
+                }
+
+                dbContext.StatusHistory.Add(new StatusHistory
+                {
+                    SourceAuditId = row.AuditId,
+                    InventoryNumber = number,      // object, not Id: a new number has no Id until saved
+                    StatusId = row.StateId,
+                    NumberTypeId = row.NumberTypeId,
+                    CustomerId = row.CustomerId,
+                    PoolType = row.PoolType,
+                    ChangedAt = row.ChangedAtUtc,
+                    ImportBatchId = batch.Id,
+                    SourceRowNumber = row.LineNumber
+                });
+
+                UpdateCurrentStatus(number, row);
+                batch.InsertedRows++;
+            }
+        }
+
+        // Saves the chunk, any row errors collected meanwhile, and the batch counters (progress is visible).
+        await dbContext.SaveChangesAsync();
+
+        // Forget the saved objects to keep memory and change detection small;
+        // the batch is attached again because its counters keep changing.
+        dbContext.ChangeTracker.Clear();
+        dbContext.ImportBatches.Attach(batch);
+        chunk.Clear();
+    }
+
+    /// <summary>
+    /// Updates the number's cached current status, but only with a change at least as new as the cached one,
+    /// so importing an older file never moves a number "back in time".
+    /// </summary>
+    private static void UpdateCurrentStatus(InventoryNumber number, ParsedRow row)
+    {
+        if (number.LastStatusChangedAt is null || row.ChangedAtUtc >= number.LastStatusChangedAt)
+        {
+            number.CurrentStatusId = row.StateId;
+            number.LastStatusChangedAt = row.ChangedAtUtc;
+        }
     }
     
     /// <summary>Stores a row that could not be imported (line, original text, reason) and counts it.</summary>
