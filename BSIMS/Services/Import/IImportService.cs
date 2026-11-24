@@ -6,10 +6,10 @@ namespace BSIMS.Services.Import;
 public interface IImportService
 {
     /// <summary>
-    /// Imports the file and returns the Id of the ImportBatch that records the upload.
+    /// Imports the file, or returns the earlier import if exactly this file was already imported successfully.
     /// </summary>
     /// <param name="fileStream">File content; the caller opens and closes it.</param>
     /// <param name="fileName">Original file name, stored on the batch.</param>
     /// <param name="userId">Id of the signed-in user who uploaded the file.</param>
-    Task<long> ImportAsync(Stream fileStream, string fileName, string userId);
+    Task<ImportResult> ImportAsync(Stream fileStream, string fileName, string userId);
 }

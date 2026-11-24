@@ -2,6 +2,7 @@ using BSIMS.Data;
 using BSIMS.Models.Import;
 using BSIMS.Models.Inventory;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace BSIMS.Services.Import;
 
@@ -19,14 +20,28 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
     private const int RowErrorMessageMaxLength = 500;
 
     /// <inheritdoc />
-    public async Task<long> ImportAsync(Stream fileStream, string fileName, string userId)
+    public async Task<ImportResult> ImportAsync(Stream fileStream, string fileName, string userId)
     {
+        // Fingerprint of the content, not the name: a renamed copy is recognised, a new file with the same name is not.
+        var fileHash = await ComputeHashAsync(fileStream);
+
+        // Only successful imports block; a Failed file can be corrected and uploaded again.
+        var earlierBatchId = await dbContext.ImportBatches
+            .Where(earlier => earlier.FileHash == fileHash &&
+                              (earlier.ImportStatus == ImportStatus.Completed ||
+                               earlier.ImportStatus == ImportStatus.CompletedWithErrors))
+            .Select(earlier => (long?)earlier.Id)
+            .FirstOrDefaultAsync();
+
+        if (earlierBatchId is not null)
+            return ImportResult.AlreadyImported(earlierBatchId.Value);
+        
         // Save the batch first: history rows need its Id, and a crash
         // later still leaves a visible "Processing" record of the attempt.
         var batch = new ImportBatch
         {
             FileName = fileName,
-            FileHash = string.Empty, // (for me) temporary: the SHA-256 hash comes in Step 11
+            FileHash = fileHash,
             ImportedByUserId = userId,
             StartedAt = DateTime.UtcNow,
             ImportStatus = ImportStatus.Processing
@@ -130,7 +145,7 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
         batch.CompletedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
 
-        return batch.Id;
+        return ImportResult.Imported(batch.Id);
     }
 
     /// <summary>
@@ -202,6 +217,17 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
                ?? throw new InvalidImportFileException(
                    $"Files of type \"{extension}\" cannot be imported. " +
                    $"Supported types: {string.Join(", ", fileReaders.SelectMany(reader => reader.Extensions))}");
+    }
+    
+    /// <summary>SHA-256 of the file content as 64 lowercase hex characters (fits ImportBatches.FileHash).</summary>
+    private static async Task<string> ComputeHashAsync(Stream stream)
+    {
+        var hash = await SHA256.HashDataAsync(stream);
+
+        // Hashing read the stream to the end; the rows are read from the same stream next.
+        stream.Position = 0;
+
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
     
     /// <summary>Cuts a message to the database column length, so saving never fails on a long text.</summary>

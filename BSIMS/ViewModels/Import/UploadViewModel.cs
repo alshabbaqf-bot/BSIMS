@@ -9,4 +9,7 @@ public sealed class UploadViewModel
     [Required(ErrorMessage = "Choose a file to import.")]
     [Display(Name = "Inventory extract")]
     public IFormFile? File { get; set; }
+    
+    /// <summary>Set when exactly this file was already imported; the page links to that import.</summary>
+    public long? AlreadyImportedBatchId { get; set; }
 }

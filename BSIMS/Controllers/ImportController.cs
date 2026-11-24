@@ -38,10 +38,17 @@ public sealed class ImportController(
 
         // The controller opens the stream, so the controller closes it (using).
         using var stream = model.File.OpenReadStream();
-        var batchId = await importService.ImportAsync(stream, fileName, userId);
+        var result = await importService.ImportAsync(stream, fileName, userId);
+
+        if (result.AlreadyImportedBatchId is not null)
+        {
+            // Nothing was imported: show the form again with a link to the earlier import.
+            model.AlreadyImportedBatchId = result.AlreadyImportedBatchId;
+            return View(model);
+        }
 
         // Post/Redirect/Get: refreshing the result page must not import the file again.
-        return RedirectToAction(nameof(Details), new { id = batchId });
+        return RedirectToAction(nameof(Details), new { id = result.BatchId });
     }
 
     [HttpGet]
