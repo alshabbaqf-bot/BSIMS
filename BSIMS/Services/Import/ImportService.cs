@@ -126,12 +126,15 @@ public sealed class ImportService(
                 throw new InvalidImportFileException("The file is empty.");
 
             await SaveChunkAsync(chunk, batch);   // the last, partly filled chunk
-
+            
+            // Duplicates are accepted rows too: their data is already stored from an earlier import.
+            var acceptedRows = batch.InsertedRows + batch.DuplicateRows;
+            
             if (batch.FailedRows == 0)
             {
                 batch.ImportStatus = ImportStatus.Completed;
             }
-            else if (batch.InsertedRows > 0)
+            else if (acceptedRows > 0)
             {
                 batch.ImportStatus = ImportStatus.CompletedWithErrors;
             }
