@@ -3,6 +3,8 @@ using BSIMS.Models.Import;
 using BSIMS.Models.Inventory;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
+using BSIMS.Models.Audit;
+using BSIMS.Services.Audit;
 
 namespace BSIMS.Services.Import;
 
@@ -11,7 +13,11 @@ namespace BSIMS.Services.Import;
 /// then saves the rows as StatusHistory (and new InventoryNumbers).
 /// Scoped, because it uses the request's DbContext.
 /// </summary>
-public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFileReader> fileReaders) : IImportService
+public sealed class ImportService(
+    AppDbContext dbContext, 
+    IEnumerable<ITabularFileReader> fileReaders,
+    IAuditService auditService,
+    ILogger<ImportService> logger) : IImportService
 {
     // Matches the length of ImportBatches.ErrorMessage (varchar(1000)).
     private const int ErrorMessageMaxLength = 1000;
@@ -37,7 +43,16 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
             .FirstOrDefaultAsync();
 
         if (earlierBatchId is not null)
+        {
+            await auditService.LogAsync(
+                userId: userId,
+                action: AuditActions.ImportFile,
+                outcome: AuditOutcome.Failure,
+                entityType: nameof(ImportBatch),
+                entityId: earlierBatchId.Value.ToString(),
+                details: new { fileName, reason = "AlreadyImported" });
             return ImportResult.AlreadyImported(earlierBatchId.Value);
+        }
         
         // Save the batch first: history rows need its Id, and a crash
         // later still leaves a visible "Processing" record of the attempt.
@@ -134,9 +149,38 @@ public sealed class ImportService(AppDbContext dbContext, IEnumerable<ITabularFi
             batch.ImportStatus = ImportStatus.Failed;
             batch.ErrorMessage = Shorten(exception.Message, ErrorMessageMaxLength);
         }
+        catch (Exception exception)
+        {
+            // Technical problem (bug, database error): full details go to the log for the developer,
+            // the user only sees a general message. Must come after the specific catch above.
+            logger.LogError(exception, "Import of batch {BatchId} ({FileName}) failed", batch.Id, fileName);
+
+            // If SaveChanges failed, the rejected objects are still tracked and would fail again: forget them.
+            dbContext.ChangeTracker.Clear();
+            dbContext.ImportBatches.Attach(batch);
+
+            batch.ImportStatus = ImportStatus.Failed;
+            batch.ErrorMessage = "The import stopped because of a technical problem. " +
+                                 "Rows saved before the problem are kept; importing the file again is safe. " +
+                                 "If it happens again, please contact the administrator.";
+        }
 
         batch.CompletedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
+        
+        // Audit after the main save, so the audit write does not commit unrelated pending changes.
+        await auditService.LogAsync(
+            userId: userId,
+            action: AuditActions.ImportFile,
+            outcome: batch.ImportStatus == ImportStatus.Failed ? AuditOutcome.Failure : AuditOutcome.Success,
+            entityType: nameof(ImportBatch),
+            entityId: batch.Id.ToString(),
+            details: new
+            {
+                fileName,
+                status = batch.ImportStatus.ToString(),
+                batch.TotalRows, batch.InsertedRows, batch.DuplicateRows, batch.FailedRows
+            });
 
         return ImportResult.Imported(batch.Id);
     }

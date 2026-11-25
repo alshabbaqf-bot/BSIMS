@@ -20,11 +20,16 @@ public sealed class ImportController(
     // Enough to fix a file; all row errors stay stored in the database.
     private const int MaxRowErrorsShown = 200;
     
+    // 100 MB ≈ 1.4 million CSV rows; larger than one monthly extract and than Excel's row limit.
+    private const long MaxUploadBytes = 100L * 1024 * 1024;
+    
     [HttpGet]
     public IActionResult Upload() => View(new UploadViewModel());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
     public async Task<IActionResult> Upload(UploadViewModel model)
     {
         if (!ModelState.IsValid || model.File is null)
