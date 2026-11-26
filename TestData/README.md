@@ -54,3 +54,20 @@ Phone normalisation checks in file 1: `97330000008` → `30000008`, `+973 300000
 | 30000014 | Prepaid, Retail | Split across files 1 and 4; quarantine 100 d | None |
 | 30000020 | Prepaid, Retail | Quarantined 11 Jun 2025 10:00 → UNASSIGNED 9 Sep 10:00 (calendar day 90) | QUARANTINE_EARLY_RELEASE (boundary, as in the SQL) |
 | 30000021 | Prepaid, Retail | Quarantined 11 Jun 2025 23:30 → UNASSIGNED 10 Sep 00:30 Bahrain time (day 91) | None. Would be wrongly flagged if days were counted in UTC (only day 90 in UTC) |
+
+## Edge-case files (added during the import rebuild, 19–24 Nov 2026)
+
+Fake data only. Import in this order on a clean database (after the four main files) to reproduce the results.
+
+| File | Purpose | Expected result |
+|---|---|---|
+| `bsims_header_bad.csv` | wrong column name + extra column | Failed; message lists `PHONE_NO`, `NOTES`, missing `PHONE_NUMBER` |
+| `bsims_empty.csv` | 0-byte file | Failed: "The file is empty." |
+| `bsims_header_reordered.csv` | columns in another order, lowercase names | Completed 1/1/0/0; values stored in the right columns |
+| `bsims_rows_bad.csv` | invalid phone, three problems in one row, MOD_T in milliseconds, extra value, non-numeric vanity | CompletedWithErrors 6/1/0/5; `+973 3999-0010` stored as `39990010` |
+| `bsims_rows_unknown_codes.csv` | unknown STATE_ID 99, unknown BTC_NUM_TYPE 8, excluded status 6 | CompletedWithErrors 3/1/0/2 (status 6 is imported) |
+| `bsims_rows_duplicates.csv` | same AUDIT_ID twice in one file | Completed 3/2/1/0; importing it again is blocked (same file) |
+| `bsims_cache_older.csv` | older change (Nov 2023) for 39990030 | history row added; current status stays 1 |
+| `bsims_cache_newer.csv` | newer change (19 Nov 2024) for 39990030 | current status becomes 15 |
+
+Counts are Total / Inserted / Duplicates / Failed.
