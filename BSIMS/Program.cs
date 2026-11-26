@@ -3,6 +3,7 @@ using BSIMS.Data.Seed;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
 using BSIMS.Services.Identity;
+using BSIMS.Services.Import;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,12 @@ builder.Services.AddControllersWithViews();
 // Application services
 builder.Services.AddScoped<IAuditService, AuditService>();
 
+builder.Services.AddScoped<IImportService, ImportService>();
+
+// One registration per file format; ImportService receives all of them and picks by extension.
+builder.Services.AddSingleton<ITabularFileReader, CsvFileReader>();
+builder.Services.AddSingleton<ITabularFileReader, ExcelFileReader>();
+
 var app = builder.Build();
 
 // ---------- Start-up ----------
@@ -79,6 +86,9 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Empty error responses (e.g. 404) show a friendly page instead of a blank one.
+app.UseStatusCodePagesWithReExecute("/Home/HttpStatus/{0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();

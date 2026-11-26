@@ -15,4 +15,6 @@ public static class AuditActions
 
     // (for me) Add ImportFile, RunDetection, UpdateAnomalyStatus, UpdateRule,
     // CreateUser, DeactivateUser, ... as each feature is built.
+    
+    public const string ImportFile = "ImportFile";
 }

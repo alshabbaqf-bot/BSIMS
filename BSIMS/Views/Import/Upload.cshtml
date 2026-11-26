@@ -1,0 +1,29 @@
+@model UploadViewModel
+@{
+    ViewData["Title"] = "Import file";
+}
+
+<h1>@ViewData["Title"]</h1>
+<p class="text-muted">Upload an inventory status-history extract (.csv, .xlsx or .xls), up to 100 MB.</p>
+
+@if (Model.AlreadyImportedBatchId is { } earlierBatchId)
+{
+    <div class="alert alert-warning">
+        This exact file has already been imported, so nothing was imported again.
+        <a asp-action="Details" asp-route-id="@earlierBatchId">View the earlier import</a>.
+    </div>
+}
+
+@* multipart/form-data is required to send the file itself, not only its name. *@
+@* The form tag helper adds the anti-forgery token automatically. *@
+<form asp-action="Upload" method="post" enctype="multipart/form-data" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="File" class="form-label"></label>
+        <input asp-for="File" type="file" class="form-control" accept=".csv,.xlsx,.xls" />
+        <span asp-validation-for="File" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Import</button>
+</form>

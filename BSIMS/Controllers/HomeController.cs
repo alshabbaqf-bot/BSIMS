@@ -21,4 +21,7 @@ public class HomeController : Controller
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
+    
+    /// <summary>Friendly page for error status codes (e.g. 404); the original status code is kept.</summary>
+    public IActionResult HttpStatus(int id) => View(id);
 }
