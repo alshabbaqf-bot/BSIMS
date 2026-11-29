@@ -4,8 +4,7 @@ namespace BSIMS.Models.Identity;
 public static class RoleNames
 {
     public const string Admin = "Admin";
-    public const string Supervisor = "Supervisor";
     public const string BssUser = "BSSUser";
 
-    public static readonly string[] All = [Admin, Supervisor, BssUser];
+    public static readonly string[] All = [Admin, BssUser];
 }
