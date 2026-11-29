@@ -49,15 +49,32 @@ public sealed class DetectionService(
             .OrderByDescending(version => version.VersionNumber)
             .Select(version => version.Id)
             .FirstAsync();
-
+        
+        // Keys of anomalies already stored: a problem found again is counted, not saved twice.
+        HashSet<string> knownDeduplicationKeys = await dbContext.Anomalies
+            .Select(anomaly => anomaly.DeduplicationKey)
+            .ToHashSetAsync();
+        
         // One timestamp for the whole run, so all anomalies of a run share the same detection time.
         DateTime detectedAt = DateTime.UtcNow;
         int newAnomalies = 0;
+        int existingAnomalies = 0;
 
         foreach (NumberHistory numberHistory in numberHistories)
         {
             foreach (AnomalyCandidate candidate in quarantineEvaluator.Evaluate(numberHistory))
             {
+                // RuleId (not the version), so editing a rule does not re-report the same problem.
+                string deduplicationKey =
+                    $"{quarantineRuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}";
+
+                // Add returns false when the key is already known (stored before or found earlier in this run).
+                if (!knownDeduplicationKeys.Add(deduplicationKey))
+                {
+                    existingAnomalies++;
+                    continue;
+                }
+                
                 var anomaly = new Anomaly
                 {
                     InventoryNumberId = numberHistory.InventoryNumberId,
@@ -68,9 +85,7 @@ public sealed class DetectionService(
                     EvidenceJson = JsonSerializer.Serialize(candidate.Evidence, EvidenceJsonOptions),
                     DetectedAt = detectedAt,
                     WorkflowStatus = AnomalyWorkflowStatus.New,
-                    // RuleId (not the version), so editing a rule does not re-report the same problem.
-                    DeduplicationKey =
-                        $"{quarantineRuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}"
+                    DeduplicationKey = deduplicationKey
                 };
                 dbContext.Anomalies.Add(anomaly);
 
@@ -89,6 +104,7 @@ public sealed class DetectionService(
         }
 
         run.NewAnomalies = newAnomalies;
+        run.ExistingAnomalies = existingAnomalies;
 
         run.NumbersEvaluated = numberHistories.Count;
         run.RunStatus = DetectionRunStatus.Completed;
