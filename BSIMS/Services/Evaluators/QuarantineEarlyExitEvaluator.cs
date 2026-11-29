@@ -22,7 +22,7 @@ public sealed class QuarantineEarlyExitEvaluator
     /// <summary>Statuses that put a number back into circulation; reaching one too early is an anomaly.</summary>
     private static readonly HashSet<int> ExitStatusIds = new() { UnassignedStatusId, RandomStatusId };
     
-        /// <summary>
+    /// <summary>
     /// Checks one number's history and returns an anomaly candidate for every quarantine
     /// that was left too early. A number that is still in quarantine is not reported.
     /// </summary>
@@ -57,9 +57,9 @@ public sealed class QuarantineEarlyExitEvaluator
                 continue;
             }
 
-            // Calendar day of the exit, counting the quarantine day as day 0.
-            int daysInQuarantine = (exitedAtBahrain.Date - BahrainTime.FromUtc(quarantineEntry.ChangedAt).Date).Days;
-
+            // Calendar day of the exit, counting the quarantine day as day 1.
+            int exitDay = (exitedAtBahrain.Date - BahrainTime.FromUtc(quarantineEntry.ChangedAt).Date).Days + 1;
+            
             yield return new AnomalyCandidate(
                 StartHistoryId: quarantineEntry.HistoryId,
                 TriggerHistoryId: nextEntry.HistoryId,
@@ -68,7 +68,7 @@ public sealed class QuarantineEarlyExitEvaluator
                     QuarantinedAt = quarantineEntry.ChangedAt,
                     ExitedAt = nextEntry.ChangedAt,
                     ExitStatusId = nextEntry.StatusId,
-                    DaysInQuarantine = daysInQuarantine,
+                    ExitDay = exitDay,
                     RequiredDays = requiredDays,
                     LineCategory = quarantineEntry.LineCategory.ToString(),
                     numberHistory.IsBtcNumber
@@ -95,7 +95,7 @@ public sealed class QuarantineEarlyExitEvaluator
     /// <summary>
     /// Returns the first moment (Bahrain time) at which the number may leave quarantine:
     /// midnight at the start of the day after the last required day.
-    /// The quarantine day itself is day 0, so a change on the last required day is still early.
+    /// The quarantine day itself is day 1, so with 90 required days the number may leave from day 91.
     /// </summary>
     /// <param name="quarantinedAtUtc">When the number entered quarantine, in UTC.</param>
     /// <param name="requiredDays">Required quarantine period in days.</param>
@@ -104,8 +104,7 @@ public sealed class QuarantineEarlyExitEvaluator
         // .Date drops the time of day, so we count calendar days, not 24-hour periods.
         DateTime quarantineDate = BahrainTime.FromUtc(quarantinedAtUtc).Date;
 
-        // (for me) "+ 1" = start day counts as day 0. If the mentor says the start day is day 1,
-        // remove the "+ 1" here (and only here).
-        return quarantineDate.AddDays(requiredDays + 1);
+        // Day 1 is the quarantine date, so day (requiredDays + 1) starts requiredDays days later.
+        return quarantineDate.AddDays(requiredDays);
     }
 }
