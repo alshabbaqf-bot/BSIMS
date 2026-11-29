@@ -2,6 +2,8 @@ using BSIMS.Data;
 using BSIMS.Data.Seed;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
+using BSIMS.Services.Detection;
+using BSIMS.Services.Detection.Evaluators;
 using BSIMS.Services.Identity;
 using BSIMS.Services.Import;
 using Microsoft.AspNetCore.Authorization;
@@ -67,6 +69,10 @@ builder.Services.AddScoped<IImportService, ImportService>();
 // One registration per file format; ImportService receives all of them and picks by extension.
 builder.Services.AddSingleton<ITabularFileReader, CsvFileReader>();
 builder.Services.AddSingleton<ITabularFileReader, ExcelFileReader>();
+
+builder.Services.AddScoped<IDetectionService, DetectionService>();
+
+builder.Services.AddSingleton<QuarantineEarlyExitEvaluator>();
 
 var app = builder.Build();
 
