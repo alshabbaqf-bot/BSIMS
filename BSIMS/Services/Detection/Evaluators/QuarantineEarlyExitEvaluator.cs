@@ -20,7 +20,7 @@ public sealed class QuarantineEarlyExitEvaluator
     private const int RandomStatusId = 14;
 
     /// <summary>Statuses that put a number back into circulation; reaching one too early is an anomaly.</summary>
-    private static readonly HashSet<int> ExitStatusIds = new() { UnassignedStatusId, RandomStatusId };
+    private static readonly HashSet<int> ExitStatusIds = [UnassignedStatusId, RandomStatusId];
     
     /// <summary>
     /// Checks one number's history and returns an anomaly candidate for every quarantine
