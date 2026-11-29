@@ -27,6 +27,37 @@
     <dd class="col-sm-9">@Model.ExistingAnomalies</dd>
 </dl>
 
+<h2 class="h4 mt-4">New anomalies found in this run</h2>
+
+@if (Model.Anomalies.Count == 0)
+{
+    <p>No new anomalies.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Phone number</th>
+                <th>Rule</th>
+                <th>Detected at</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (RunAnomalyViewModel anomaly in Model.Anomalies)
+            {
+                <tr>
+                    <td>@anomaly.PhoneNumber</td>
+                    <td>@anomaly.RuleName</td>
+                    <td>@BahrainTime.FromUtc(anomaly.DetectedAt).ToString("dd MMM yyyy, HH:mm")</td>
+                    <td>@anomaly.WorkflowStatus</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
 @if (Model.ErrorMessage is not null)
 {
     <div class="alert alert-danger">@Model.ErrorMessage</div>

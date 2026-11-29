@@ -11,4 +11,5 @@ public sealed record DetectionRunDetailsViewModel(
     int NumbersEvaluated,
     int NewAnomalies,
     int ExistingAnomalies,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    IReadOnlyList<RunAnomalyViewModel> Anomalies);
