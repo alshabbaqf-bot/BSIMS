@@ -147,9 +147,9 @@ public static class DbSeeder
                 }
                 """),
 
-            CreateRule(adminId, "QUARANTINE_OWNER_MISMATCH", "Reassigned to a different owner",
+            CreateRule(adminId, "QUARANTINE_OWNER_MISMATCH", "Quarantined number assigned to another customer",
                 RuleType.QuarantineReassignOwner, Severity.High,
-                "A number went from QUARANTINED back to ASSIGNED for a different customer than before quarantine.",
+                "A quarantined number went straight to ASSIGNED for a different customer than before quarantine.",
                 """{}""")
         );
 
