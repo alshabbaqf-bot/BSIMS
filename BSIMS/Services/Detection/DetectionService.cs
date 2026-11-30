@@ -35,6 +35,8 @@ public sealed class DetectionService(
         // Rules first: a rule with invalid settings stops the run before any history is loaded.
         List<ActiveRule> activeRules = await LoadActiveRulesAsync();
         
+        DetectionReferenceData referenceData = await LoadReferenceDataAsync();
+        
         List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync();
         
         // Keys of anomalies already stored: a problem found again is counted, not saved twice.
@@ -51,7 +53,7 @@ public sealed class DetectionService(
         {
             foreach (ActiveRule rule in activeRules)
             {
-                foreach (AnomalyCandidate candidate in rule.Evaluator.Evaluate(numberHistory, rule.Settings))
+                foreach (AnomalyCandidate candidate in rule.Evaluator.Evaluate(numberHistory, rule.Settings, referenceData))
                 {
                     // RuleId (not the version), so editing a rule does not re-report the same problem.
                     string deduplicationKey =
@@ -210,5 +212,19 @@ public sealed class DetectionService(
         }
 
         return activeRules;
+    }
+    
+    /// <summary>
+    /// Loads the database data that rules need, once per run.
+    /// </summary>
+    private async Task<DetectionReferenceData> LoadReferenceDataAsync()
+    {
+        List<StatusTransition> allowedTransitions = await dbContext.AllowedTransitions
+            .AsNoTracking()
+            .Where(transition => transition.IsActive)
+            .Select(transition => new StatusTransition(transition.FromStatusId, transition.ToStatusId))
+            .ToListAsync();
+
+        return new DetectionReferenceData(allowedTransitions.ToHashSet());
     }
 }

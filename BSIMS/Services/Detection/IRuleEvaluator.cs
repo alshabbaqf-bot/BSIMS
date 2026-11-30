@@ -25,5 +25,9 @@ public interface IRuleEvaluator
     /// </summary>
     /// <param name="numberHistory">The number and its status changes, oldest first.</param>
     /// <param name="settings">The object returned by <see cref="ReadSettings"/> for this run.</param>
-    IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings);
+    /// <param name="referenceData">Database data shared by all rules, loaded once per run.</param>
+    IEnumerable<AnomalyCandidate> Evaluate(
+        NumberHistory numberHistory,
+        object settings,
+        DetectionReferenceData referenceData);
 }

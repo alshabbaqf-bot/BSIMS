@@ -25,7 +25,7 @@ public sealed class QuarantineOwnerMismatchEvaluator : IRuleEvaluator
     /// that was followed by an assignment to another customer.
     /// </summary>
     /// <param name="numberHistory">The number and its status changes, oldest first.</param>
-    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings)
+    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings, DetectionReferenceData referenceData)
     {
         IReadOnlyList<HistoryEntry> entries = numberHistory.Entries;
 

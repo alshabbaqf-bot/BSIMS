@@ -51,7 +51,7 @@ public sealed class QuarantineEarlyExitEvaluator : IRuleEvaluator
     /// </summary>
     /// <param name="numberHistory">The number and its status changes, oldest first.</param>
     /// <param name="settings">The rule's settings for this run (from <see cref="ReadSettings"/>).</param>
-    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings)
+    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings, DetectionReferenceData referenceData)
     {
         // This evaluator created the settings in ReadSettings, so the cast is safe.
         var quarantineSettings = (QuarantineEarlyExitSettings)settings;
