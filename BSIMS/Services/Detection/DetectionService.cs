@@ -38,17 +38,21 @@ public sealed class DetectionService(
 
         List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync();
 
-        // Active version of the quarantine rule = highest version number.
+        // Active version = highest version number; its JSON holds the rule's settings.
         int quarantineRuleId = await dbContext.Rules
             .Where(rule => rule.RuleCode == QuarantineRuleCode)
             .Select(rule => rule.Id)
             .SingleAsync();
-
-        int quarantineRuleVersionId = await dbContext.RuleVersions
+        
+        var quarantineRuleVersion = await dbContext.RuleVersions
             .Where(version => version.RuleId == quarantineRuleId)
             .OrderByDescending(version => version.VersionNumber)
-            .Select(version => version.Id)
+            .Select(version => new { version.Id, version.ConfigurationJson })
             .FirstAsync();
+
+        // Read once per run, not once per number.
+        QuarantineEarlyExitSettings quarantineSettings =
+            quarantineEvaluator.ReadSettings(quarantineRuleVersion.ConfigurationJson);
         
         // Keys of anomalies already stored: a problem found again is counted, not saved twice.
         HashSet<string> knownDeduplicationKeys = await dbContext.Anomalies
@@ -62,7 +66,7 @@ public sealed class DetectionService(
 
         foreach (NumberHistory numberHistory in numberHistories)
         {
-            foreach (AnomalyCandidate candidate in quarantineEvaluator.Evaluate(numberHistory))
+            foreach (AnomalyCandidate candidate in quarantineEvaluator.Evaluate(numberHistory, quarantineSettings))
             {
                 // RuleId (not the version), so editing a rule does not re-report the same problem.
                 string deduplicationKey =
@@ -78,7 +82,7 @@ public sealed class DetectionService(
                 var anomaly = new Anomaly
                 {
                     InventoryNumberId = numberHistory.InventoryNumberId,
-                    RuleVersionId = quarantineRuleVersionId,
+                    RuleVersionId = quarantineRuleVersion.Id,
                     DetectionRunId = run.Id,
                     StartHistoryId = candidate.StartHistoryId,
                     TriggerHistoryId = candidate.TriggerHistoryId,

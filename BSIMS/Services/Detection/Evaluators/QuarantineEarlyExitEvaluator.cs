@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BSIMS.Models.Reference;
 using BSIMS.Services.Time;
 
@@ -10,10 +11,8 @@ namespace BSIMS.Services.Detection.Evaluators;
 /// </summary>
 public sealed class QuarantineEarlyExitEvaluator
 {
-    // First version: settings are fixed here; later they are read from the rule version.
-    private const int MobileDays = 90;
-    private const int FixedLineDays = 180;
-    private const int NonBtcDays = 30;
+    // Matches camelCase JSON names ("mobileDays") to the record's properties.
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
 
     private const int QuarantinedStatusId = 3;
     private const int UnassignedStatusId = 4;
@@ -23,11 +22,32 @@ public sealed class QuarantineEarlyExitEvaluator
     private static readonly HashSet<int> ExitStatusIds = [UnassignedStatusId, RandomStatusId];
     
     /// <summary>
+    /// Reads and checks the rule's settings. Called once per detection run.
+    /// </summary>
+    /// <param name="configurationJson">The configuration JSON of the active rule version.</param>
+    /// <exception cref="InvalidOperationException">The settings are missing or not positive.</exception>
+    public QuarantineEarlyExitSettings ReadSettings(string configurationJson)
+    {
+        QuarantineEarlyExitSettings? settings =
+            JsonSerializer.Deserialize<QuarantineEarlyExitSettings>(configurationJson, SettingsJsonOptions);
+
+        // A missing value would become 0 and silently hide every early exit.
+        if (settings is null || settings.MobileDays <= 0 || settings.FixedLineDays <= 0 || settings.NonBtcDays <= 0)
+        {
+            throw new InvalidOperationException(
+                "The quarantine early exit settings are invalid: every period must be a positive number of days.");
+        }
+
+        return settings;
+    }
+    
+    /// <summary>
     /// Checks one number's history and returns an anomaly candidate for every quarantine
     /// that was left too early. A number that is still in quarantine is not reported.
     /// </summary>
     /// <param name="numberHistory">The number and its status changes, oldest first.</param>
-    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory)
+    /// <param name="settings">The rule's settings for this run (from <see cref="ReadSettings"/>).</param>
+    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, QuarantineEarlyExitSettings settings)
     {
         IReadOnlyList<HistoryEntry> entries = numberHistory.Entries;
 
@@ -48,7 +68,7 @@ public sealed class QuarantineEarlyExitEvaluator
                 continue;
             }
 
-            int requiredDays = GetRequiredDays(quarantineEntry, numberHistory.IsBtcNumber);
+            int requiredDays = GetRequiredDays(quarantineEntry, numberHistory.IsBtcNumber, settings);
             DateTime earliestAllowedExit = GetEarliestAllowedExit(quarantineEntry.ChangedAt, requiredDays);
             DateTime exitedAtBahrain = BahrainTime.FromUtc(nextEntry.ChangedAt);
 
@@ -82,14 +102,18 @@ public sealed class QuarantineEarlyExitEvaluator
     /// </summary>
     /// <param name="quarantineEntry">The QUARANTINED change (its line category is the one that counts).</param>
     /// <param name="isBtcNumber">Whether the number is a BTC number.</param>
-    private static int GetRequiredDays(HistoryEntry quarantineEntry, bool isBtcNumber)
+    /// <param name="settings">The rule's settings for this run.</param>
+    private static int GetRequiredDays(
+        HistoryEntry quarantineEntry,
+        bool isBtcNumber,
+        QuarantineEarlyExitSettings settings)
     {
         if (!isBtcNumber)
         {
-            return NonBtcDays;
+            return settings.NonBtcDays;
         }
 
-        return quarantineEntry.LineCategory == LineCategory.Mobile ? MobileDays : FixedLineDays;
+        return quarantineEntry.LineCategory == LineCategory.Mobile ? settings.MobileDays : settings.FixedLineDays;
     }
 
     /// <summary>
