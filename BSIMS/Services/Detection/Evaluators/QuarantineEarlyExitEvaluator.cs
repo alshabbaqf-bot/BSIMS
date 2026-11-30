@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BSIMS.Models.Reference;
+using BSIMS.Models.Rules.Enums;
 using BSIMS.Services.Time;
 
 namespace BSIMS.Services.Detection.Evaluators;
@@ -9,7 +10,7 @@ namespace BSIMS.Services.Detection.Evaluators;
 /// back into circulation (UNASSIGNED or RANDOM) before the required quarantine period has passed.
 /// Days are counted as Bahrain calendar days.
 /// </summary>
-public sealed class QuarantineEarlyExitEvaluator
+public sealed class QuarantineEarlyExitEvaluator : IRuleEvaluator
 {
     // Matches camelCase JSON names ("mobileDays") to the record's properties.
     private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
@@ -17,6 +18,9 @@ public sealed class QuarantineEarlyExitEvaluator
     private const int QuarantinedStatusId = 3;
     private const int UnassignedStatusId = 4;
     private const int RandomStatusId = 14;
+    
+    /// <inheritdoc />
+    public RuleType RuleType => RuleType.QuarantineDuration;
 
     /// <summary>Statuses that put a number back into circulation; reaching one too early is an anomaly.</summary>
     private static readonly HashSet<int> ExitStatusIds = [UnassignedStatusId, RandomStatusId];
@@ -26,7 +30,7 @@ public sealed class QuarantineEarlyExitEvaluator
     /// </summary>
     /// <param name="configurationJson">The configuration JSON of the active rule version.</param>
     /// <exception cref="InvalidOperationException">The settings are missing or not positive.</exception>
-    public QuarantineEarlyExitSettings ReadSettings(string configurationJson)
+    public object ReadSettings(string configurationJson)
     {
         QuarantineEarlyExitSettings? settings =
             JsonSerializer.Deserialize<QuarantineEarlyExitSettings>(configurationJson, SettingsJsonOptions);
@@ -47,8 +51,11 @@ public sealed class QuarantineEarlyExitEvaluator
     /// </summary>
     /// <param name="numberHistory">The number and its status changes, oldest first.</param>
     /// <param name="settings">The rule's settings for this run (from <see cref="ReadSettings"/>).</param>
-    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, QuarantineEarlyExitSettings settings)
+    public IEnumerable<AnomalyCandidate> Evaluate(NumberHistory numberHistory, object settings)
     {
+        // This evaluator created the settings in ReadSettings, so the cast is safe.
+        var quarantineSettings = (QuarantineEarlyExitSettings)settings;
+        
         IReadOnlyList<HistoryEntry> entries = numberHistory.Entries;
 
         // Stop before the last entry: it has no next change to compare with.
@@ -68,7 +75,7 @@ public sealed class QuarantineEarlyExitEvaluator
                 continue;
             }
 
-            int requiredDays = GetRequiredDays(quarantineEntry, numberHistory.IsBtcNumber, settings);
+            int requiredDays = GetRequiredDays(quarantineEntry, numberHistory.IsBtcNumber, quarantineSettings);
             DateTime earliestAllowedExit = GetEarliestAllowedExit(quarantineEntry.ChangedAt, requiredDays);
             DateTime exitedAtBahrain = BahrainTime.FromUtc(nextEntry.ChangedAt);
 

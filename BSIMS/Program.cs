@@ -72,7 +72,8 @@ builder.Services.AddSingleton<ITabularFileReader, ExcelFileReader>();
 
 builder.Services.AddScoped<IDetectionService, DetectionService>();
 
-builder.Services.AddSingleton<QuarantineEarlyExitEvaluator>();
+builder.Services.AddSingleton<IRuleEvaluator, QuarantineEarlyExitEvaluator>();
+builder.Services.AddSingleton<IRuleEvaluator, QuarantineOwnerMismatchEvaluator>();
 
 var app = builder.Build();
 

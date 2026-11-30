@@ -4,7 +4,6 @@ using BSIMS.Models.Anomalies;
 using BSIMS.Models.Reference;
 using BSIMS.Models.Rules;
 using BSIMS.Models.Rules.Enums;
-using BSIMS.Services.Detection.Evaluators;
 using Microsoft.EntityFrameworkCore;
 
 namespace BSIMS.Services.Detection;
@@ -15,11 +14,8 @@ namespace BSIMS.Services.Detection;
 /// </summary>
 public sealed class DetectionService(
     AppDbContext dbContext,
-    QuarantineEarlyExitEvaluator quarantineEvaluator) : IDetectionService
+    IEnumerable<IRuleEvaluator> evaluators) : IDetectionService
 {
-    // First version: only the quarantine rule runs; later all active rules run.
-    private const string QuarantineRuleCode = "QUARANTINE_EARLY_EXIT";
-
     // camelCase property names in the stored JSON (same style as the audit details).
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new(JsonSerializerDefaults.Web);
     /// <inheritdoc />
@@ -35,24 +31,11 @@ public sealed class DetectionService(
         };
         dbContext.DetectionRuns.Add(run);
         await dbContext.SaveChangesAsync();
-
-        List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync();
-
-        // Active version = highest version number; its JSON holds the rule's settings.
-        int quarantineRuleId = await dbContext.Rules
-            .Where(rule => rule.RuleCode == QuarantineRuleCode)
-            .Select(rule => rule.Id)
-            .SingleAsync();
         
-        var quarantineRuleVersion = await dbContext.RuleVersions
-            .Where(version => version.RuleId == quarantineRuleId)
-            .OrderByDescending(version => version.VersionNumber)
-            .Select(version => new { version.Id, version.ConfigurationJson })
-            .FirstAsync();
-
-        // Read once per run, not once per number.
-        QuarantineEarlyExitSettings quarantineSettings =
-            quarantineEvaluator.ReadSettings(quarantineRuleVersion.ConfigurationJson);
+        // Rules first: a rule with invalid settings stops the run before any history is loaded.
+        List<ActiveRule> activeRules = await LoadActiveRulesAsync();
+        
+        List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync();
         
         // Keys of anomalies already stored: a problem found again is counted, not saved twice.
         HashSet<string> knownDeduplicationKeys = await dbContext.Anomalies
@@ -66,44 +49,47 @@ public sealed class DetectionService(
 
         foreach (NumberHistory numberHistory in numberHistories)
         {
-            foreach (AnomalyCandidate candidate in quarantineEvaluator.Evaluate(numberHistory, quarantineSettings))
+            foreach (ActiveRule rule in activeRules)
             {
-                // RuleId (not the version), so editing a rule does not re-report the same problem.
-                string deduplicationKey =
-                    $"{quarantineRuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}";
-
-                // Add returns false when the key is already known (stored before or found earlier in this run).
-                if (!knownDeduplicationKeys.Add(deduplicationKey))
+                foreach (AnomalyCandidate candidate in rule.Evaluator.Evaluate(numberHistory, rule.Settings))
                 {
-                    existingAnomalies++;
-                    continue;
+                    // RuleId (not the version), so editing a rule does not re-report the same problem.
+                    string deduplicationKey =
+                        $"{rule.RuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}";
+
+                    // Add returns false when the key is already known (stored before or found earlier in this run).
+                    if (!knownDeduplicationKeys.Add(deduplicationKey))
+                    {
+                        existingAnomalies++;
+                        continue;
+                    }
+
+                    var anomaly = new Anomaly
+                    {
+                        InventoryNumberId = numberHistory.InventoryNumberId,
+                        RuleVersionId = rule.RuleVersionId,
+                        DetectionRunId = run.Id,
+                        StartHistoryId = candidate.StartHistoryId,
+                        TriggerHistoryId = candidate.TriggerHistoryId,
+                        EvidenceJson = JsonSerializer.Serialize(candidate.Evidence, EvidenceJsonOptions),
+                        DetectedAt = detectedAt,
+                        WorkflowStatus = AnomalyWorkflowStatus.New,
+                        DeduplicationKey = deduplicationKey
+                    };
+                    dbContext.Anomalies.Add(anomaly);
+
+                    // First workflow entry, created by the system (no user).
+                    dbContext.AnomalyStatusHistory.Add(new AnomalyStatusHistory
+                    {
+                        Anomaly = anomaly,
+                        PreviousStatus = null,
+                        NewStatus = AnomalyWorkflowStatus.New,
+                        ChangedByUserId = null,
+                        ChangedAt = detectedAt
+                    });
+
+                    newAnomalies++;
                 }
-                
-                var anomaly = new Anomaly
-                {
-                    InventoryNumberId = numberHistory.InventoryNumberId,
-                    RuleVersionId = quarantineRuleVersion.Id,
-                    DetectionRunId = run.Id,
-                    StartHistoryId = candidate.StartHistoryId,
-                    TriggerHistoryId = candidate.TriggerHistoryId,
-                    EvidenceJson = JsonSerializer.Serialize(candidate.Evidence, EvidenceJsonOptions),
-                    DetectedAt = detectedAt,
-                    WorkflowStatus = AnomalyWorkflowStatus.New,
-                    DeduplicationKey = deduplicationKey
-                };
-                dbContext.Anomalies.Add(anomaly);
-
-                // First workflow entry, created by the system (no user).
-                dbContext.AnomalyStatusHistory.Add(new AnomalyStatusHistory
-                {
-                    Anomaly = anomaly,
-                    PreviousStatus = null,
-                    NewStatus = AnomalyWorkflowStatus.New,
-                    ChangedByUserId = null,
-                    ChangedAt = detectedAt
-                });
-
-                newAnomalies++;
             }
         }
 
@@ -177,5 +163,52 @@ public sealed class DetectionService(
                 VanityCategory: number.VanityCategory,
                 Entries: entriesByNumberId[number.Id]))
             .ToList();
+    }
+    
+    /// <summary>
+    /// Loads every active rule with its highest version, matches it to its evaluator by rule type
+    /// and reads its settings once for the run. Rules without an evaluator are skipped.
+    /// </summary>
+    private async Task<List<ActiveRule>> LoadActiveRulesAsync()
+    {
+        // One evaluator per rule type (two for the same type would be a registration mistake).
+        Dictionary<RuleType, IRuleEvaluator> evaluatorsByRuleType =
+            evaluators.ToDictionary(evaluator => evaluator.RuleType);
+
+        // All versions of active rules are loaded
+        // and the highest version per rule is picked in memory.
+        var versions = await dbContext.RuleVersions
+            .AsNoTracking()
+            .Where(version => version.Rule.IsActive)
+            .Select(version => new
+            {
+                version.Id,
+                version.RuleId,
+                version.VersionNumber,
+                version.ConfigurationJson,
+                version.Rule.RuleType
+            })
+            .ToListAsync();
+
+        var activeRules = new List<ActiveRule>();
+
+        foreach (var versionsOfOneRule in versions.GroupBy(version => version.RuleId))
+        {
+            var activeVersion = versionsOfOneRule.MaxBy(version => version.VersionNumber)!;
+
+            // (for me) Rule types without an evaluator yet are skipped; they are added in later steps.
+            if (!evaluatorsByRuleType.TryGetValue(activeVersion.RuleType, out IRuleEvaluator? evaluator))
+            {
+                continue;
+            }
+
+            activeRules.Add(new ActiveRule(
+                RuleId: activeVersion.RuleId,
+                RuleVersionId: activeVersion.Id,
+                Evaluator: evaluator,
+                Settings: evaluator.ReadSettings(activeVersion.ConfigurationJson)));
+        }
+
+        return activeRules;
     }
 }
