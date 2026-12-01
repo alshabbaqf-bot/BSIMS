@@ -16,8 +16,12 @@ public sealed class DetectionService(
     AppDbContext dbContext,
     IEnumerable<IRuleEvaluator> evaluators) : IDetectionService
 {
+    // Numbers per chunk: about 2,500 history rows at a time with typical histories.
+    private const int ChunkSize = 500;
+    
     // camelCase property names in the stored JSON (same style as the audit details).
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new(JsonSerializerDefaults.Web);
+    
     /// <inheritdoc />
     public async Task<long> RunManualAsync(string userId)
     {
@@ -32,94 +36,50 @@ public sealed class DetectionService(
         dbContext.DetectionRuns.Add(run);
         await dbContext.SaveChangesAsync();
         
-        // Rules first: a rule with invalid settings stops the run before any history is loaded.
+        // Loaded once per run: small and the same for every chunk.
         List<ActiveRule> activeRules = await LoadActiveRulesAsync();
-        
         DetectionReferenceData referenceData = await LoadReferenceDataAsync();
-        
-        List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync();
-        
-        // Keys of anomalies already stored: a problem found again is counted, not saved twice.
-        HashSet<string> knownDeduplicationKeys = await dbContext.Anomalies
-            .Select(anomaly => anomaly.DeduplicationKey)
-            .ToHashSetAsync();
-        
+        Dictionary<int, LineCategory> lineCategoryByNumberTypeId = await LoadLineCategoriesAsync();
+
         // One timestamp for the whole run, so all anomalies of a run share the same detection time.
         DateTime detectedAt = DateTime.UtcNow;
-        int newAnomalies = 0;
-        int existingAnomalies = 0;
 
-        foreach (NumberHistory numberHistory in numberHistories)
+        // Only the Ids are loaded here; each chunk loads its own histories.
+        List<long> numberIds = await dbContext.InventoryNumbers
+            .OrderBy(number => number.Id)
+            .Select(number => number.Id)
+            .ToListAsync();
+
+        foreach (long[] chunk in numberIds.Chunk(ChunkSize))
         {
-            foreach (ActiveRule rule in activeRules)
-            {
-                foreach (AnomalyCandidate candidate in rule.Evaluator.Evaluate(numberHistory, rule.Settings, referenceData))
-                {
-                    // RuleId (not the version), so editing a rule does not re-report the same problem.
-                    string deduplicationKey =
-                        $"{rule.RuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}";
-
-                    // Add returns false when the key is already known (stored before or found earlier in this run).
-                    if (!knownDeduplicationKeys.Add(deduplicationKey))
-                    {
-                        existingAnomalies++;
-                        continue;
-                    }
-
-                    var anomaly = new Anomaly
-                    {
-                        InventoryNumberId = numberHistory.InventoryNumberId,
-                        RuleVersionId = rule.RuleVersionId,
-                        DetectionRunId = run.Id,
-                        StartHistoryId = candidate.StartHistoryId,
-                        TriggerHistoryId = candidate.TriggerHistoryId,
-                        EvidenceJson = JsonSerializer.Serialize(candidate.Evidence, EvidenceJsonOptions),
-                        DetectedAt = detectedAt,
-                        WorkflowStatus = AnomalyWorkflowStatus.New,
-                        DeduplicationKey = deduplicationKey
-                    };
-                    dbContext.Anomalies.Add(anomaly);
-
-                    // First workflow entry, created by the system (no user).
-                    dbContext.AnomalyStatusHistory.Add(new AnomalyStatusHistory
-                    {
-                        Anomaly = anomaly,
-                        PreviousStatus = null,
-                        NewStatus = AnomalyWorkflowStatus.New,
-                        ChangedByUserId = null,
-                        ChangedAt = detectedAt
-                    });
-
-                    newAnomalies++;
-                }
-            }
+            await EvaluateChunkAsync(run, chunk.ToList(), activeRules, referenceData, lineCategoryByNumberTypeId, detectedAt);
         }
 
-        run.NewAnomalies = newAnomalies;
-        run.ExistingAnomalies = existingAnomalies;
-
-        run.NumbersEvaluated = numberHistories.Count;
         run.RunStatus = DetectionRunStatus.Completed;
         run.CompletedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
 
         return run.Id;
     }
-
-    /// <summary>
-    /// Loads every number with its full status history, oldest change first,
-    /// as read-only snapshots for the evaluators.
-    /// </summary>
-    private async Task<List<NumberHistory>> LoadNumberHistoriesAsync()
-    {
-        // Only a few number types exist, so they are loaded once and looked up in memory.
-        Dictionary<int, LineCategory> lineCategoryByNumberTypeId = await dbContext.NumberTypes
+    
+    /// <summary>Loads each number type's line category once per run (there are only a few types).</summary>
+    private async Task<Dictionary<int, LineCategory>> LoadLineCategoriesAsync() =>
+        await dbContext.NumberTypes
             .AsNoTracking()
             .ToDictionaryAsync(numberType => numberType.Id, numberType => numberType.LineCategory);
 
+    /// <summary>
+    /// Loads the given numbers with their full status history, oldest change first,
+    /// as read-only snapshots for the evaluators.
+    /// </summary>
+    private async Task<List<NumberHistory>> LoadNumberHistoriesAsync(
+        List<long> numberIds,
+        Dictionary<int, LineCategory> lineCategoryByNumberTypeId)
+    {
         // Sorted in the database so each number's changes are already in evaluation order.
         var historyRows = await dbContext.StatusHistory
             .AsNoTracking()
+            .Where(row => numberIds.Contains(row.InventoryNumberId))
             .OrderBy(row => row.InventoryNumberId)
             .ThenBy(row => row.ChangedAt)
             .ThenBy(row => row.SourceAuditId)
@@ -153,6 +113,7 @@ public sealed class DetectionService(
 
         var numbers = await dbContext.InventoryNumbers
             .AsNoTracking()
+            .Where(number => numberIds.Contains(number.Id))
             .Select(number => new { number.Id, number.IsBtcNumber, number.VanityCategory })
             .ToListAsync();
 
@@ -226,5 +187,81 @@ public sealed class DetectionService(
             .ToListAsync();
 
         return new DetectionReferenceData(allowedTransitions.ToHashSet());
+    }
+    
+    /// <summary>
+    /// Evaluates one chunk of numbers against all active rules, saves the new anomalies,
+    /// updates the run's counters and clears the change tracker.
+    /// </summary>
+    private async Task EvaluateChunkAsync(
+        DetectionRun run,
+        List<long> chunkNumberIds,
+        List<ActiveRule> activeRules,
+        DetectionReferenceData referenceData,
+        Dictionary<int, LineCategory> lineCategoryByNumberTypeId,
+        DateTime detectedAt)
+    {
+        List<NumberHistory> numberHistories = await LoadNumberHistoriesAsync(chunkNumberIds, lineCategoryByNumberTypeId);
+
+        // Keys contain the number Id, so only this chunk's keys can match.
+        HashSet<string> knownDeduplicationKeys = await dbContext.Anomalies
+            .Where(anomaly => chunkNumberIds.Contains(anomaly.InventoryNumberId))
+            .Select(anomaly => anomaly.DeduplicationKey)
+            .ToHashSetAsync();
+
+        foreach (NumberHistory numberHistory in numberHistories)
+        {
+            foreach (ActiveRule rule in activeRules)
+            {
+                foreach (AnomalyCandidate candidate in rule.Evaluator.Evaluate(numberHistory, rule.Settings, referenceData))
+                {
+                    // RuleId (not the version), so editing a rule does not re-report the same problem.
+                    string deduplicationKey =
+                        $"{rule.RuleId}:{numberHistory.InventoryNumberId}:{candidate.TriggerHistoryId ?? candidate.StartHistoryId}";
+
+                    // Add returns false when the key is already known (stored before or found earlier in this run).
+                    if (!knownDeduplicationKeys.Add(deduplicationKey))
+                    {
+                        run.ExistingAnomalies++;
+                        continue;
+                    }
+
+                    var anomaly = new Anomaly
+                    {
+                        InventoryNumberId = numberHistory.InventoryNumberId,
+                        RuleVersionId = rule.RuleVersionId,
+                        DetectionRunId = run.Id,
+                        StartHistoryId = candidate.StartHistoryId,
+                        TriggerHistoryId = candidate.TriggerHistoryId,
+                        EvidenceJson = JsonSerializer.Serialize(candidate.Evidence, EvidenceJsonOptions),
+                        DetectedAt = detectedAt,
+                        WorkflowStatus = AnomalyWorkflowStatus.New,
+                        DeduplicationKey = deduplicationKey
+                    };
+                    dbContext.Anomalies.Add(anomaly);
+
+                    // First workflow entry, created by the system (no user).
+                    dbContext.AnomalyStatusHistory.Add(new AnomalyStatusHistory
+                    {
+                        Anomaly = anomaly,
+                        PreviousStatus = null,
+                        NewStatus = AnomalyWorkflowStatus.New,
+                        ChangedByUserId = null,
+                        ChangedAt = detectedAt
+                    });
+
+                    run.NewAnomalies++;
+                }
+            }
+        }
+
+        run.NumbersEvaluated += numberHistories.Count;
+
+        // Each chunk is saved on its own (safe: re-running turns saved anomalies into "already known").
+        await dbContext.SaveChangesAsync();
+
+        // Free memory, then re-attach the run because its counters keep changing.
+        dbContext.ChangeTracker.Clear();
+        dbContext.DetectionRuns.Attach(run);
     }
 }
