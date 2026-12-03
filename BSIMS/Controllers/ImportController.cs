@@ -103,6 +103,26 @@ public sealed class ImportController(
     }
     
     /// <summary>
+    /// Runs detection again for one upload's numbers (for example after a failed run),
+    /// then shows the upload result again.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RetryDetection(long id)
+    {
+        // Only uploads that saved new rows have anything to check.
+        if (!await ShouldRunDetectionAsync(id))
+        {
+            return NotFound();
+        }
+
+        var userId = userManager.GetUserId(User)!;
+        await detectionService.RunForImportAsync(id, userId);
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+    
+    /// <summary>
     /// Detection runs only after an import that saved at least one new status change.
     /// </summary>
     private Task<bool> ShouldRunDetectionAsync(long batchId) =>
