@@ -1,9 +1,11 @@
 using System.Text.Json;
 using BSIMS.Data;
 using BSIMS.Models.Anomalies;
+using BSIMS.Models.Audit;
 using BSIMS.Models.Reference;
 using BSIMS.Models.Rules;
 using BSIMS.Models.Rules.Enums;
+using BSIMS.Services.Audit;
 using Microsoft.EntityFrameworkCore;
 
 namespace BSIMS.Services.Detection;
@@ -14,7 +16,9 @@ namespace BSIMS.Services.Detection;
 /// </summary>
 public sealed class DetectionService(
     AppDbContext dbContext,
-    IEnumerable<IRuleEvaluator> evaluators) : IDetectionService
+    IEnumerable<IRuleEvaluator> evaluators,
+    IAuditService auditService,
+    ILogger<DetectionService> logger) : IDetectionService
 {
     // Numbers per chunk: about 2,500 history rows at a time with typical histories.
     private const int ChunkSize = 500;
@@ -36,28 +40,53 @@ public sealed class DetectionService(
         dbContext.DetectionRuns.Add(run);
         await dbContext.SaveChangesAsync();
         
-        // Loaded once per run: small and the same for every chunk.
-        List<ActiveRule> activeRules = await LoadActiveRulesAsync();
-        DetectionReferenceData referenceData = await LoadReferenceDataAsync();
-        Dictionary<int, LineCategory> lineCategoryByNumberTypeId = await LoadLineCategoriesAsync();
-
-        // One timestamp for the whole run, so all anomalies of a run share the same detection time.
-        DateTime detectedAt = DateTime.UtcNow;
-
-        // Only the Ids are loaded here; each chunk loads its own histories.
-        List<long> numberIds = await dbContext.InventoryNumbers
-            .OrderBy(number => number.Id)
-            .Select(number => number.Id)
-            .ToListAsync();
-
-        foreach (long[] chunk in numberIds.Chunk(ChunkSize))
+        try
         {
-            await EvaluateChunkAsync(run, chunk.ToList(), activeRules, referenceData, lineCategoryByNumberTypeId, detectedAt);
+            // Loaded once per run: small and the same for every chunk.
+            List<ActiveRule> activeRules = await LoadActiveRulesAsync();
+            DetectionReferenceData referenceData = await LoadReferenceDataAsync();
+            Dictionary<int, LineCategory> lineCategoryByNumberTypeId = await LoadLineCategoriesAsync();
+
+            // One timestamp for the whole run, so all anomalies of a run share the same detection time.
+            DateTime detectedAt = DateTime.UtcNow;
+
+            // Only the Ids are loaded here; each chunk loads its own histories.
+            List<long> numberIds = await dbContext.InventoryNumbers
+                .OrderBy(number => number.Id)
+                .Select(number => number.Id)
+                .ToListAsync();
+
+            foreach (long[] chunk in numberIds.Chunk(ChunkSize))
+            {
+                await EvaluateChunkAsync(run, chunk.ToList(), activeRules, referenceData, lineCategoryByNumberTypeId, detectedAt);
+            }
+
+            run.RunStatus = DetectionRunStatus.Completed;
+        }
+        catch (Exception exception)
+        {
+            // Technical details go to the log; users only see a general message.
+            logger.LogError(exception, "Detection run {RunId} failed", run.Id);
+
+            // Forget the unsaved part of the failed chunk (it would fail again), then record the failure.
+            dbContext.ChangeTracker.Clear();
+            dbContext.DetectionRuns.Attach(run);
+            run.RunStatus = DetectionRunStatus.Failed;
+            run.ErrorMessage =
+                "The detection run could not be completed. Anomalies from the finished parts were kept; you can run detection again.";
         }
 
-        run.RunStatus = DetectionRunStatus.Completed;
         run.CompletedAt = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
+
+        // Written after the run is saved, like the import audit.
+        await auditService.LogAsync(
+            userId: userId,
+            action: AuditActions.RunDetection,
+            outcome: run.RunStatus == DetectionRunStatus.Completed ? AuditOutcome.Success : AuditOutcome.Failure,
+            entityType: nameof(DetectionRun),
+            entityId: run.Id.ToString(),
+            details: new { run.TriggerType, run.NumbersEvaluated, run.NewAnomalies, run.ExistingAnomalies });
 
         return run.Id;
     }
