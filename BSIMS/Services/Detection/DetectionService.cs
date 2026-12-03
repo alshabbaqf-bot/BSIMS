@@ -26,10 +26,9 @@ public sealed class DetectionService(
     // camelCase property names in the stored JSON (same style as the audit details).
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new(JsonSerializerDefaults.Web);
     
-    /// <inheritdoc />
-    public async Task<long> RunManualAsync(string userId)
+        /// <inheritdoc />
+    public Task<long> RunManualAsync(string userId)
     {
-        // Save the run first, so it stays visible (as Running) even if a later step fails.
         var run = new DetectionRun
         {
             TriggerType = DetectionTriggerType.Manual,
@@ -37,9 +36,46 @@ public sealed class DetectionService(
             StartedAt = DateTime.UtcNow,
             RunStatus = DetectionRunStatus.Running
         };
+
+        IQueryable<long> allNumberIds = dbContext.InventoryNumbers.Select(number => number.Id);
+
+        return ExecuteRunAsync(run, allNumberIds);
+    }
+
+    /// <inheritdoc />
+    public Task<long> RunForImportAsync(long importBatchId, string userId)
+    {
+        var run = new DetectionRun
+        {
+            TriggerType = DetectionTriggerType.Import,
+            ImportBatchId = importBatchId,
+            StartedByUserId = userId,
+            StartedAt = DateTime.UtcNow,
+            RunStatus = DetectionRunStatus.Running
+        };
+
+        // Only numbers with history saved by this batch; each is still checked with its full history.
+        IQueryable<long> batchNumberIds = dbContext.StatusHistory
+            .Where(row => row.ImportBatchId == importBatchId)
+            .Select(row => row.InventoryNumberId)
+            .Distinct();
+
+        return ExecuteRunAsync(run, batchNumberIds);
+    }
+
+    /// <summary>
+    /// Saves the run, checks the numbers found by <paramref name="numberIdsQuery"/> in chunks,
+    /// records the outcome (Completed or Failed) and writes an audit entry.
+    /// </summary>
+    /// <param name="run">The new run, already filled in by the caller.</param>
+    /// <param name="numberIdsQuery">Which numbers to check; executed inside the error handling.</param>
+    /// <returns>The Id of the run.</returns>
+    private async Task<long> ExecuteRunAsync(DetectionRun run, IQueryable<long> numberIdsQuery)
+    {
+        // Save the run first, so it stays visible (as Running) even if a later step fails.
         dbContext.DetectionRuns.Add(run);
         await dbContext.SaveChangesAsync();
-        
+
         try
         {
             // Loaded once per run: small and the same for every chunk.
@@ -51,9 +87,8 @@ public sealed class DetectionService(
             DateTime detectedAt = DateTime.UtcNow;
 
             // Only the Ids are loaded here; each chunk loads its own histories.
-            List<long> numberIds = await dbContext.InventoryNumbers
-                .OrderBy(number => number.Id)
-                .Select(number => number.Id)
+            List<long> numberIds = await numberIdsQuery
+                .OrderBy(numberId => numberId)
                 .ToListAsync();
 
             foreach (long[] chunk in numberIds.Chunk(ChunkSize))
@@ -81,12 +116,12 @@ public sealed class DetectionService(
 
         // Written after the run is saved, like the import audit.
         await auditService.LogAsync(
-            userId: userId,
+            userId: run.StartedByUserId,
             action: AuditActions.RunDetection,
             outcome: run.RunStatus == DetectionRunStatus.Completed ? AuditOutcome.Success : AuditOutcome.Failure,
             entityType: nameof(DetectionRun),
             entityId: run.Id.ToString(),
-            details: new { run.TriggerType, run.NumbersEvaluated, run.NewAnomalies, run.ExistingAnomalies });
+            details: new { run.TriggerType, run.ImportBatchId, run.NumbersEvaluated, run.NewAnomalies, run.ExistingAnomalies });
 
         return run.Id;
     }

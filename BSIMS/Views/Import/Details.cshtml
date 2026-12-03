@@ -5,13 +5,15 @@
 
 <h1>@ViewData["Title"]</h1>
 
+<h2 class="h4 mt-4">Import</h2>
+
 <dl class="row">
     <dt class="col-sm-3">File</dt>
     <dd class="col-sm-9">@Model.FileName</dd>
 
     <dt class="col-sm-3">Status</dt>
     <dd class="col-sm-9">@Model.Status</dd>
-    
+
     <dt class="col-sm-3">Started</dt>
     <dd class="col-sm-9">@BahrainTime.FromUtc(Model.StartedAt).ToString("yyyy-MM-dd HH:mm:ss")</dd>
 
@@ -40,6 +42,49 @@
 @if (Model.ErrorMessage is not null)
 {
     <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<h2 class="h4 mt-4">Detection</h2>
+
+@if (Model.Detection is null)
+{
+    <p class="text-muted">
+        @(Model.Status == ImportStatus.Failed
+            ? "Detection did not run, because the import failed."
+            : "Detection did not run, because no new status changes were saved from this file.")
+    </p>
+}
+else if (Model.Detection.RunStatus == DetectionRunStatus.Completed)
+{
+    <p>
+        <strong>@Model.Detection.NewAnomalies</strong> new anomalies ·
+        @Model.Detection.ExistingAnomalies already known ·
+        @Model.Detection.NumbersEvaluated numbers checked
+    </p>
+
+    @if (Model.Detection.NewAnomalies == 0)
+    {
+        <p>No new anomalies found.</p>
+    }
+    else
+    {
+        <table class="table table-sm w-auto">
+            <thead><tr><th>Rule</th><th>New anomalies</th></tr></thead>
+            <tbody>
+            @foreach (RuleAnomalyCountViewModel rule in Model.Detection.NewAnomaliesByRule)
+            {
+                <tr><td>@rule.RuleName</td><td>@rule.Count</td></tr>
+            }
+            </tbody>
+        </table>
+        <a asp-controller="Detection" asp-action="Details" asp-route-id="@Model.Detection.RunId">See the new anomalies</a>
+    }
+}
+else
+{
+    <div class="alert alert-danger">
+        @(Model.Detection.ErrorMessage ?? "Detection did not finish.")
+    </div>
 }
 
 @if (Model.RowErrors.Count > 0)

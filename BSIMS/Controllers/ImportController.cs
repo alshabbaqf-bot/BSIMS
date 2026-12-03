@@ -1,5 +1,7 @@
 using BSIMS.Data;
 using BSIMS.Models.Identity;
+using BSIMS.Models.Import;
+using BSIMS.Services.Detection;
 using BSIMS.Services.Import;
 using BSIMS.ViewModels.Import;
 using Microsoft.AspNetCore.Identity;
@@ -15,7 +17,8 @@ namespace BSIMS.Controllers;
 public sealed class ImportController(
     IImportService importService,
     UserManager<ApplicationUser> userManager,
-    AppDbContext dbContext) : Controller
+    AppDbContext dbContext,
+    IDetectionService detectionService) : Controller
 {
     // Enough to fix a file; all row errors stay stored in the database.
     private const int MaxRowErrorsShown = 200;
@@ -51,7 +54,16 @@ public sealed class ImportController(
             model.AlreadyImportedBatchId = result.AlreadyImportedBatchId;
             return View(model);
         }
-
+        
+        // Past the "already imported" case, the import created a batch, so the Id is never null here.
+        long batchId = result.BatchId!.Value;
+        
+        // Check the numbers of this upload straight away (only if new history was saved).
+        if (await ShouldRunDetectionAsync(batchId))
+        {
+            await detectionService.RunForImportAsync(batchId, userId);
+        }
+        
         // Post/Redirect/Get: refreshing the result page must not import the file again.
         return RedirectToAction(nameof(Details), new { id = result.BatchId });
     }
@@ -79,7 +91,56 @@ public sealed class ImportController(
                     .Select(error => new RowErrorViewModel(error.SourceRowNumber, error.RawData, error.ErrorMessage))
                     .ToList()))
             .FirstOrDefaultAsync();
+        
+        if (model is null)
+        {
+            return NotFound();
+        }
+        
+        model = model with { Detection = await LoadDetectionSummaryAsync(id) };
+        
+        return View(model);
+    }
+    
+    /// <summary>
+    /// Detection runs only after an import that saved at least one new status change.
+    /// </summary>
+    private Task<bool> ShouldRunDetectionAsync(long batchId) =>
+        dbContext.ImportBatches.AnyAsync(batch =>
+            batch.Id == batchId
+            && batch.InsertedRows > 0
+            && (batch.ImportStatus == ImportStatus.Completed || batch.ImportStatus == ImportStatus.CompletedWithErrors));
 
-        return model is null ? NotFound() : View(model);
+    /// <summary>
+    /// Loads the latest detection run for an upload (a retry creates a newer run) with its new anomalies per rule.
+    /// </summary>
+    private async Task<ImportDetectionViewModel?> LoadDetectionSummaryAsync(long batchId)
+    {
+        var run = await dbContext.DetectionRuns
+            .AsNoTracking()
+            .Where(run => run.ImportBatchId == batchId)
+            .OrderByDescending(run => run.Id)
+            .Select(run => new
+            {
+                run.Id, run.RunStatus, run.NumbersEvaluated, run.NewAnomalies, run.ExistingAnomalies, run.ErrorMessage
+            })
+            .FirstOrDefaultAsync();
+
+        if (run is null)
+        {
+            return null;
+        }
+
+        List<RuleAnomalyCountViewModel> newAnomaliesByRule = await dbContext.Anomalies
+            .AsNoTracking()
+            .Where(anomaly => anomaly.DetectionRunId == run.Id)
+            .GroupBy(anomaly => anomaly.RuleVersion.Rule.Name)
+            .OrderByDescending(group => group.Count())
+            .Select(group => new RuleAnomalyCountViewModel(group.Key, group.Count()))
+            .ToListAsync();
+
+        return new ImportDetectionViewModel(
+            run.Id, run.RunStatus, run.NumbersEvaluated, run.NewAnomalies, run.ExistingAnomalies,
+            run.ErrorMessage, newAnomaliesByRule);
     }
 }
