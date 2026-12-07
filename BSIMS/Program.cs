@@ -76,6 +76,7 @@ builder.Services.AddSingleton<IRuleEvaluator, QuarantineEarlyExitEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, QuarantineOwnerMismatchEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, InvalidTransitionEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, MaxDaysInStatusEvaluator>();
+builder.Services.AddSingleton<IRuleEvaluator, PostQuarantineStateEvaluator>();
 
 var app = builder.Build();
 
