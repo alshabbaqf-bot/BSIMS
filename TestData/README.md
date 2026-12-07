@@ -1,7 +1,7 @@
 # BSIMS fake test data (#11 CSV import, reused for #12/#13)
 
 All values are generated. Phone numbers are made up (3000xxxx mobile, 1700xxxx fixed line), customer IDs are `TEST-Cxxxx`. No real Batelco data. Most timestamps are 10:00 Bahrain time (30000021 tests a near-midnight case); `MOD_T` is Unix seconds (UTC).
-Rows are ordered by `MOD_T`, then `AUDIT_ID` (like the source query). Audit IDs were assigned in time order across all files.
+Rows are ordered by `MOD_T`, then `AUDIT_ID` (the order the detection rules use). Audit IDs were assigned in time order across all files.
 
 ## Excel versions
 Each CSV has an `.xlsx` twin with the same rows (numeric columns as number cells, phone numbers as text). On an empty database the `.xlsx` file must give the same results as its CSV. If imported after the CSV, the hash differs, so it is not blocked: every row is counted as a duplicate (good duplicate test). In the Excel bad-rows file, line 12 (only 4 values) reports "required" errors instead of a column-count error, because a worksheet row always has all columns.
@@ -38,12 +38,12 @@ Phone normalisation checks in file 1: `97330000008` → `30000008`, `+973 300000
 | Number | Type / pool | History (short) | Expected anomaly |
 |---|---|---|---|
 | 30000001 | Prepaid, Retail | Normal life; quarantine 95 d → UNASSIGNED; later reassigned (file 4) | None |
-| 30000002 | Prepaid, Retail | Quarantine 40 d → UNASSIGNED | QUARANTINE_EARLY_RELEASE (also matches the quarantine SQL) |
+| 30000002 | Prepaid, Retail | Quarantine 40 d → UNASSIGNED | QUARANTINE_EARLY_EXIT |
 | 30000003 | Postpaid | NEW → ASSIGNED directly | INVALID_TRANSITION |
 | 30000004 | Postpaid, Web | Quarantine 95 d → RANDOM 30 d → UNASSIGNED | RANDOM_MAX_DAYS |
 | 30000005 | Prepaid, Retail | Quarantine 100 d → ASSIGNED to a different customer | QUARANTINE_OWNER_MISMATCH (decide in #13 whether POST_QUARANTINE_STATE also applies to QUARANTINED → ASSIGNED) |
-| 30000006 | Prepaid, Retail | Quarantine 15 d → ASSIGNED to the same customer | None (reconnection; check early-release rule does not fire) |
-| 17000001 | FlexiFree, Retail | Quarantine 100 d → UNASSIGNED | QUARANTINE_EARLY_RELEASE (FlexiFree = fixed line, 180 d) |
+| 30000006 | Prepaid, Retail | Quarantine 15 d → ASSIGNED to the same customer | None (reconnection; check early-exit rule does not fire) |
+| 17000001 | FlexiFree, Retail | Quarantine 100 d → UNASSIGNED | QUARANTINE_EARLY_EXIT (FlexiFree = fixed line, 180 d) |
 | 17000002 | PSTN, Retail, vanity 2 | Quarantine 190 d → UNASSIGNED | None |
 | 30000007 | Prepaid, non-BTC | Port-in, quarantine 35 d → PORT_IN_TERMINATE | None (30 d non-BTC period) |
 | 30000008 | Postpaid, Consumer | Port out → QUARANTINED_PORT_OUT 95 d → RANDOM 10 d → UNASSIGNED | None |
@@ -52,8 +52,8 @@ Phone normalisation checks in file 1: `97330000008` → `30000008`, `+973 300000
 | 30000011 | Prepaid, Retail, vanity 6 | NEW → RELEASED → RESERVED → WIP → ASSIGNED | None |
 | 30000012 | Prepaid, Web | RANDOM since 1 Sep 2026, still open | RANDOM_MAX_DAYS if open RANDOM periods are checked (decide in #13) |
 | 30000014 | Prepaid, Retail | Split across files 1 and 4; quarantine 100 d | None |
-| 30000020 | Prepaid, Retail | Quarantined 11 Jun 2025 10:00 → UNASSIGNED 9 Sep 10:00 (calendar day 90) | QUARANTINE_EARLY_RELEASE (boundary, as in the SQL) |
-| 30000021 | Prepaid, Retail | Quarantined 11 Jun 2025 23:30 → UNASSIGNED 10 Sep 00:30 Bahrain time (day 91) | None. Would be wrongly flagged if days were counted in UTC (only day 90 in UTC) |
+| 30000020 | Prepaid, Retail | Quarantined 11 Jun 2025 10:00 → UNASSIGNED 8 Sep 10:00 (day 90; the quarantine day is day 1) | QUARANTINE_EARLY_EXIT (last quarantine day) |
+| 30000021 | Prepaid, Retail | Quarantined 11 Jun 2025 23:30 → UNASSIGNED 9 Sep 00:30 Bahrain time (day 91, first allowed day) | None. Would be wrongly flagged if days were counted in UTC (only day 90 in UTC) |
 
 ## Edge-case files (added during the import rebuild, 19–24 Nov 2026)
 

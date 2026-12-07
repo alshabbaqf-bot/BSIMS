@@ -17,4 +17,6 @@ public static class AuditActions
     // CreateUser, DeactivateUser, ... as each feature is built.
     
     public const string ImportFile = "ImportFile";
+    
+    public const string RunDetection = "RunDetection";
 }

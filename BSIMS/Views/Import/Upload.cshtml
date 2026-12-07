@@ -1,6 +1,6 @@
 @model UploadViewModel
 @{
-    ViewData["Title"] = "Import file";
+    ViewData["Title"] = "Upload extract";
 }
 
 <h1>@ViewData["Title"]</h1>
@@ -16,7 +16,7 @@
 
 @* multipart/form-data is required to send the file itself, not only its name. *@
 @* The form tag helper adds the anti-forgery token automatically. *@
-<form asp-action="Upload" method="post" enctype="multipart/form-data" class="col-md-6">
+<form asp-action="Upload" method="post" enctype="multipart/form-data" class="col-md-6" id="upload-form">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <div class="mb-3">
@@ -25,5 +25,24 @@
         <span asp-validation-for="File" class="text-danger"></span>
     </div>
 
-    <button type="submit" class="btn btn-primary">Import</button>
+    <button type="submit" class="btn btn-primary" id="upload-button">Upload</button>
+    
+    <p class="text-muted mt-2 d-none" id="upload-processing">
+        Processing… the file is being imported and checked for anomalies.
+        Large files can take a few minutes; please keep this page open.
+    </p>
 </form>
+
+@section Scripts {
+    <script>
+        // Tells the user the work has started and prevents a second upload of the same file.
+        document.getElementById('upload-form').addEventListener('submit', function () {
+            // No file chosen: let the normal validation message appear instead.
+            if (this.querySelector('input[type=file]').files.length === 0) {
+                return;
+            }
+            document.getElementById('upload-button').disabled = true;
+            document.getElementById('upload-processing').classList.remove('d-none');
+        });
+    </script>
+}

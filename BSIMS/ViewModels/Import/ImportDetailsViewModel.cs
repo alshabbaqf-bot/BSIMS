@@ -14,4 +14,8 @@ public sealed record ImportDetailsViewModel(
     int DuplicateRows,
     int FailedRows,
     string? ErrorMessage,
-    IReadOnlyList<RowErrorViewModel> RowErrors);
+    IReadOnlyList<RowErrorViewModel> RowErrors)
+{
+    /// <summary>The latest detection run for this upload; null when detection did not run.</summary>
+    public ImportDetectionViewModel? Detection { get; init; }
+}
