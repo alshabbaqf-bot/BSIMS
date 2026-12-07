@@ -5,4 +5,7 @@ namespace BSIMS.Services.Detection;
 /// so evaluators never query the database themselves.
 /// </summary>
 /// <param name="AllowedTransitions">The active allowed status steps of the lifecycle.</param>
-public sealed record DetectionReferenceData(IReadOnlySet<StatusTransition> AllowedTransitions);
+/// <param name="EvaluatedAtUtc">The run time; rules that check "still in a status" compare with it, so every number in a run uses the same "today".</param>
+public sealed record DetectionReferenceData(
+    IReadOnlySet<StatusTransition> AllowedTransitions,
+    DateTime EvaluatedAtUtc);

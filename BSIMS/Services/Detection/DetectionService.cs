@@ -26,7 +26,7 @@ public sealed class DetectionService(
     // camelCase property names in the stored JSON (same style as the audit details).
     private static readonly JsonSerializerOptions EvidenceJsonOptions = new(JsonSerializerDefaults.Web);
     
-        /// <inheritdoc />
+    /// <inheritdoc />
     public Task<long> RunManualAsync(string userId)
     {
         var run = new DetectionRun
@@ -80,12 +80,12 @@ public sealed class DetectionService(
         {
             // Loaded once per run: small and the same for every chunk.
             List<ActiveRule> activeRules = await LoadActiveRulesAsync();
-            DetectionReferenceData referenceData = await LoadReferenceDataAsync();
+            
+            var detectedAt = DateTime.UtcNow;
+            var referenceData = await LoadReferenceDataAsync(detectedAt);
+            
             Dictionary<int, LineCategory> lineCategoryByNumberTypeId = await LoadLineCategoriesAsync();
-
-            // One timestamp for the whole run, so all anomalies of a run share the same detection time.
-            DateTime detectedAt = DateTime.UtcNow;
-
+            
             // Only the Ids are loaded here; each chunk loads its own histories.
             List<long> numberIds = await numberIdsQuery
                 .OrderBy(numberId => numberId)
@@ -242,7 +242,7 @@ public sealed class DetectionService(
     /// <summary>
     /// Loads the database data that rules need, once per run.
     /// </summary>
-    private async Task<DetectionReferenceData> LoadReferenceDataAsync()
+    private async Task<DetectionReferenceData> LoadReferenceDataAsync(DateTime evaluatedAtUtc)
     {
         List<StatusTransition> allowedTransitions = await dbContext.AllowedTransitions
             .AsNoTracking()
@@ -250,7 +250,7 @@ public sealed class DetectionService(
             .Select(transition => new StatusTransition(transition.FromStatusId, transition.ToStatusId))
             .ToListAsync();
 
-        return new DetectionReferenceData(allowedTransitions.ToHashSet());
+        return new DetectionReferenceData(allowedTransitions.ToHashSet(), evaluatedAtUtc);
     }
     
     /// <summary>

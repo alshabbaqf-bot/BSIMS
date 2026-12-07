@@ -75,6 +75,7 @@ builder.Services.AddScoped<IDetectionService, DetectionService>();
 builder.Services.AddSingleton<IRuleEvaluator, QuarantineEarlyExitEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, QuarantineOwnerMismatchEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, InvalidTransitionEvaluator>();
+builder.Services.AddSingleton<IRuleEvaluator, MaxDaysInStatusEvaluator>();
 
 var app = builder.Build();
 
