@@ -1,0 +1,273 @@
+@using System.Globalization
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+
+    // Severity order for the bar and its legend.
+    Severity[] severities = [Severity.High, Severity.Medium, Severity.Low];
+    var openTotal = Model.OpenAnomalies;
+    var maxRuleOpen = Model.Rules.Count == 0 ? 0 : Model.Rules.Max(r => r.Open);
+}
+@functions {
+    // One date format on every page: "07 Dec 2026, 16:18" in Bahrain time.
+    private static string ShowTime(DateTime utc) =>
+        BahrainTime.FromUtc(utc).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    // Thousands separator independent of the server's language settings: 1,000,000.
+    private static string ShowCount(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    // Bar length relative to the largest value in the table (0–100 %).
+    private static string BarWidth(int value, int max) =>
+        max == 0 ? "0%" : (value * 100.0 / max).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">
+            @(Model.LastUploadAtUtc is { } lastUpload ? $"Last upload: {ShowTime(lastUpload)}" : "No data uploaded yet")
+        </p>
+        <h1 class="ui-page-title">Dashboard</h1>
+    </div>
+    <div class="ui-actions">
+        @* Checks all numbers again with the current rules (e.g. after a rule change).
+           Safe to repeat: problems already found are not reported twice. *@
+        <form asp-controller="Detection" asp-action="Run" method="post" id="run-detection-form">
+            <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
+        </form>
+        @* (for me) becomes a link to the anomaly list (open filter) in #15. *@
+        <span class="ui-btn ui-btn-primary" aria-disabled="true" title="Available soon">
+            Review open anomalies
+        </span>
+    </div>
+</div>
+
+@* ---------- Key figures ---------- *@
+<section class="ui-tiles" aria-label="Key figures">
+    <div class="ui-tile is-accent">
+        <p class="ui-tile-label">Open anomalies</p>
+        <p class="ui-tile-value">@ShowCount(Model.OpenAnomalies)</p>
+        <p class="ui-tile-sub">New, Acknowledged or Investigating</p>
+    </div>
+    <div class="ui-tile is-high">
+        <p class="ui-tile-label">High severity open</p>
+        <p class="ui-tile-value">@ShowCount(Model.HighSeverityOpen)</p>
+        <p class="ui-tile-sub">To check first</p>
+    </div>
+    <div class="ui-tile">
+        <p class="ui-tile-label">Total anomalies</p>
+        <p class="ui-tile-value">@ShowCount(Model.TotalAnomalies)</p>
+        <p class="ui-tile-sub">@ShowCount(Model.ClosedAnomalies) closed (Resolved / False positive)</p>
+    </div>
+    <div class="ui-tile">
+        <p class="ui-tile-label">Numbers monitored</p>
+        <p class="ui-tile-value">@ShowCount(Model.NumbersMonitored)</p>
+        <p class="ui-tile-sub">@ShowCount(Model.StatusChangesStored) status changes stored</p>
+    </div>
+</section>
+
+<div class="ui-grid-split">
+    @* ---------- Anomalies by rule ---------- *@
+    <section class="ui-card" aria-labelledby="rule-title">
+        <div class="ui-card-head">
+            <h2 id="rule-title" class="ui-card-title">Anomalies by rule</h2>
+            @* (for me) "See all" button (anomaly list grouped by rule) comes with #15. *@
+        </div>
+        @if (Model.Rules.Count == 0)
+        {
+            <p class="ui-empty">No rules set up yet.</p>
+        }
+        else
+        {
+            <div class="ui-table-scroll">
+            <table class="ui-table">
+                <thead>
+                <tr>
+                    <th>Rule</th>
+                    <th>Severity</th>
+                    <th style="width: 34%"><span class="ui-sr-only">Share of open anomalies</span></th>
+                    <th class="ui-num">Open</th>
+                    <th class="ui-num">Total</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var rule in Model.Rules)
+                {
+                    <tr>
+                        <td>@rule.Name</td>
+                        <td><span class="ui-badge @UiBadges.Css(rule.Severity)">@rule.Severity</span></td>
+                        <td><div class="ui-bar" aria-hidden="true"><span style="width: @BarWidth(rule.Open, maxRuleOpen)"></span></div></td>
+                        <td class="ui-num"><strong>@ShowCount(rule.Open)</strong></td>
+                        <td class="ui-num ui-muted">@ShowCount(rule.Total)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+    </section>
+
+    <div class="ui-stack">
+        @* ---------- Open by severity ---------- *@
+        <section class="ui-card" aria-labelledby="sev-title">
+            <h2 id="sev-title" class="ui-card-title">Open by severity</h2>
+            @if (openTotal == 0)
+            {
+                <p class="ui-empty">No open anomalies.</p>
+            }
+            else
+            {
+                @* Each segment's length = its share of the open anomalies (flex-grow = count). *@
+                <div class="ui-segment-bar" role="img"
+                     aria-label="@string.Join(", ", severities.Select(s => $"{s} {Model.OpenBySeverity[s]}"))">
+                    @foreach (var severity in severities.Where(s => Model.OpenBySeverity[s] > 0))
+                    {
+                        <span class="ui-seg-@severity.ToString().ToLowerInvariant()" style="flex: @Model.OpenBySeverity[severity]"></span>
+                    }
+                </div>
+                <div class="ui-legend">
+                    @foreach (var severity in severities)
+                    {
+                        <span>
+                            <i class="ui-dot ui-seg-@severity.ToString().ToLowerInvariant()"></i>@severity
+                            <strong>@ShowCount(Model.OpenBySeverity[severity])</strong>
+                        </span>
+                    }
+                </div>
+            }
+        </section>
+
+        @* ---------- By workflow status ---------- *@
+        <section class="ui-card" aria-labelledby="wf-title">
+            <h2 id="wf-title" class="ui-card-title">By workflow status</h2>
+            <ul class="ui-count-list">
+                @foreach (var status in Enum.GetValues<AnomalyWorkflowStatus>())
+                {
+                    var count = Model.ByWorkflowStatus[status];
+                    <li>
+                        @if (count > 0)
+                        {
+                            <span class="ui-badge @UiBadges.Css(status)">@UiBadges.Label(status)</span>
+                            <strong>@ShowCount(count)</strong>
+                        }
+                        else
+                        {
+                            <span>@UiBadges.Label(status)</span>
+                            <span class="ui-zero">0</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>
+
+<div class="ui-grid-split">
+    @* ---------- Recent anomalies ---------- *@
+    <section class="ui-card" aria-labelledby="recent-title">
+        <div class="ui-card-head">
+            <h2 id="recent-title" class="ui-card-title">Recent anomalies</h2>
+            @* (for me) "View all" button and links on the numbers come with #15. *@
+        </div>
+        @if (Model.RecentAnomalies.Count == 0)
+        {
+            <p class="ui-empty">No anomalies found yet. They appear here after an upload.</p>
+        }
+        else
+        {
+            <div class="ui-table-scroll">
+            <table class="ui-table">
+                <thead>
+                <tr><th>Number</th><th>Rule</th><th>Severity</th><th>Detected</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var anomaly in Model.RecentAnomalies)
+                {
+                    <tr>
+                        <td><strong>@anomaly.PhoneNumber</strong></td>
+                        <td>@anomaly.RuleName</td>
+                        <td><span class="ui-badge @UiBadges.Css(anomaly.Severity)">@anomaly.Severity</span></td>
+                        <td>@ShowTime(anomaly.DetectedAtUtc)</td>
+                        <td><span class="ui-badge @UiBadges.Css(anomaly.Status)">@UiBadges.Label(anomaly.Status)</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+    </section>
+
+    @* ---------- Last uploads ---------- *@
+    <section class="ui-card" aria-labelledby="up-title">
+        <div class="ui-card-head">
+            <h2 id="up-title" class="ui-card-title">Last uploads</h2>
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Import" asp-action="Upload">Upload a file</a>
+        </div>
+        @if (Model.RecentUploads.Count == 0)
+        {
+            <p class="ui-empty">No files uploaded yet.</p>
+        }
+        else
+        {
+            <div class="ui-table-scroll">
+            <table class="ui-table">
+                <thead>
+                <tr><th>File</th><th>Import</th><th class="ui-num">Rows</th><th class="ui-num">New</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var upload in Model.RecentUploads)
+                {
+                    <tr>
+                        <td>
+                            <a class="ui-row-link ui-break" asp-controller="Import" asp-action="Details" asp-route-id="@upload.Id">@upload.FileName</a><br />
+                            <span class="ui-muted ui-small">@ShowTime(upload.CompletedAtUtc ?? upload.StartedAtUtc)</span>
+                        </td>
+                        <td><span class="ui-badge @UiBadges.Css(upload.Status)">@UiBadges.Label(upload.Status)</span></td>
+                        <td class="ui-num">@ShowCount(upload.TotalRows)</td>
+                        <td class="ui-num">
+                            @if (upload.NewAnomalies is { } newCount)
+                            {
+                                <span class="@(newCount == 0 ? "ui-zero" : null)"><strong>@ShowCount(newCount)</strong></span>
+                            }
+                            else
+                            {
+                                @* No completed detection run for this upload (import failed or detection failed). *@
+                                <span class="ui-zero" title="No detection result">–</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+
+        @if (Model.LastDetectionRun is { } run)
+        {
+            <p class="ui-muted ui-small" style="margin: 0;">
+                Last detection:
+                <a asp-controller="Detection" asp-action="Details" asp-route-id="@run.Id">run #@run.Id</a>
+                · @ShowTime(run.StartedAtUtc)
+                <span class="ui-badge @UiBadges.Css(run.Status)" style="margin-left: 8px;">@run.Status</span>
+            </p>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        // A full run can take a while with large data: disable the button so it is not sent twice.
+        document.getElementById("run-detection-form")?.addEventListener("submit", function () {
+            const button = this.querySelector("button");
+            button.disabled = true;
+            button.textContent = "Running detection…";
+        });
+
+        // Browsers can restore this page from their back/forward cache when Back is pressed,
+        // showing the old figures and the disabled button. Reload it to get the current data.
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+    </script>
+}

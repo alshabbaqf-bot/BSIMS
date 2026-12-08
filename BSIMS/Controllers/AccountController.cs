@@ -150,5 +150,5 @@ public class AccountController(
     private IActionResult RedirectToLocal(string? returnUrl) =>
         Url.IsLocalUrl(returnUrl)
             ? LocalRedirect(returnUrl)
-            : RedirectToAction(nameof(HomeController.Index), "Home");
+            : RedirectToAction(nameof(DashboardController.Index), "Dashboard");
 }

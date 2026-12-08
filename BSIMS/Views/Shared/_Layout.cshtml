@@ -1,55 +1,73 @@
-﻿<!DOCTYPE html>
+﻿@*
+    Shared page frame: top navigation (signed-in users only), main content, footer.
+    Styles: wwwroot/css/site.css ("ui-" classes).
+*@
+@{
+    // Which menu item is underlined: the controller decides the section.
+    // (for me) Detection pages are opened from the dashboard ("Run detection again"),
+    // so they count as the Dashboard section. Add Anomalies/Numbers/History here in #15/#16.
+    var controller = ViewContext.RouteData.Values["controller"] as string;
+    var section = controller switch
+    {
+        "Dashboard" or "Detection" => "Dashboard",
+        "Import" => "Upload",
+        _ => string.Empty
+    };
+
+    string NavClass(string name) => name == section ? "ui-nav-link is-active" : "ui-nav-link";
+    string? AriaCurrent(string name) => name == section ? "page" : null; // null = attribute not rendered
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>@ViewData["Title"] - BSIMS</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
-    <link rel="stylesheet" href="~/BSIMS.styles.css" asp-append-version="true"/>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] – BSIMS</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    @* Bootstrap stays until the older pages are restyled (#17); site.css loads after it so our rules win. *@
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-<header>
-    <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-        <div class="container-fluid">
-            <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">BSIMS</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                    aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                @* Navigation links are only shown to signed-in users. *@
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Import" asp-action="Upload">Upload</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Detection" asp-action="Index">Detection</a>
-                        </li>
-                    </ul>
-                }
+<div class="ui-app">
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <header class="ui-topbar">
+            <nav class="ui-wrap ui-nav" aria-label="Main">
+                <a class="ui-brand" asp-controller="Dashboard" asp-action="Index">BSIMS</a>
+
+                <div class="ui-nav-links">
+                    <a class="@NavClass("Dashboard")" aria-current="@AriaCurrent("Dashboard")"
+                       asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                    <a class="@NavClass("Upload")" aria-current="@AriaCurrent("Upload")"
+                       asp-controller="Import" asp-action="Upload">Upload</a>
+
+                    @* Features not built yet: visible so the menu is complete, but not clickable.
+                       (for me) turn each one into a real link when its feature is done. *@
+                    <span class="ui-nav-link is-disabled" title="Available soon">Anomalies</span>
+                    <span class="ui-nav-link is-disabled" title="Available soon">Numbers</span>
+                    <span class="ui-nav-link is-disabled" title="Available soon">History</span>
+                </div>
+
                 <partial name="_LoginPartial" />
-            </div>
-        </div>
-    </nav>
-</header>
-<div class="container">
-    <main role="main" class="pb-3">
+            </nav>
+        </header>
+    }
+
+    <main class="ui-wrap ui-main" role="main">
         @RenderBody()
     </main>
+
+    <footer class="ui-footer">
+        <div class="ui-wrap">
+            <span>Service Inventory Monitoring System (BSIMS)</span>
+            <span>© 2026</span>
+        </div>
+    </footer>
 </div>
 
-<footer class="border-top footer text-muted">
-    <div class="container">
-        &copy; 2026 - BSIMS
-    </div>
-</footer>
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>

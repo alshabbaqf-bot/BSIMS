@@ -2,6 +2,7 @@ using BSIMS.Data;
 using BSIMS.Data.Seed;
 using BSIMS.Models.Identity;
 using BSIMS.Services.Audit;
+using BSIMS.Services.Dashboard;
 using BSIMS.Services.Detection;
 using BSIMS.Services.Detection.Evaluators;
 using BSIMS.Services.Identity;
@@ -78,6 +79,8 @@ builder.Services.AddSingleton<IRuleEvaluator, InvalidTransitionEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, MaxDaysInStatusEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, PostQuarantineStateEvaluator>();
 
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
 var app = builder.Build();
 
 // ---------- Start-up ----------
@@ -111,7 +114,7 @@ app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
         name: "default",
-        pattern: "{controller=Home}/{action=Index}/{id?}")
+        pattern: "{controller=Dashboard}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 
