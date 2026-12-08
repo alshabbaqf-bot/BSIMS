@@ -1,18 +1,17 @@
-@* Signed-in user's name and the sign-out button, shown on the right of the navbar. *@
+@*
+    Right side of the navigation bar: signed-in user's full name + Sign out.
+    Sign out is a POST with an anti-forgery token (a GET link could be triggered by another site).
+*@
 @if (User.Identity?.IsAuthenticated == true)
 {
-    // Falls back to the username for cookies issued before the full-name claim existed.
+    // FullName claim is added at sign-in by AppUserClaimsPrincipalFactory (no DB query per page).
+    // Falls back to the username for accounts without a full name.
     var displayName = User.FindFirst(AppClaimTypes.FullName)?.Value ?? User.Identity.Name;
 
-    <ul class="navbar-nav align-items-sm-center">
-        <li class="nav-item">
-            <span class="navbar-text me-sm-3" title="@User.Identity.Name">@displayName</span>
-        </li>
-        <li class="nav-item">
-            @* Sign-out is a POST with an anti-forgery token, so a link on another site cannot sign the user out. *@
-            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                <button type="submit" class="btn btn-link nav-link">Sign out</button>
-            </form>
-        </li>
-    </ul>
+    <div class="ui-nav-user">
+        <span class="ui-muted">@displayName</span>
+        <form asp-controller="Account" asp-action="Logout" method="post">
+            <button type="submit" class="ui-link-button">Sign out</button>
+        </form>
+    </div>
 }

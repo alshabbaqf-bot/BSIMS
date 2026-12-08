@@ -1,0 +1,23 @@
+@* (for me) Temporary page to check the new layout; replaced by the real dashboard. *@
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">No data uploaded yet</p>
+        <h1 class="ui-page-title">Dashboard</h1>
+    </div>
+    <div class="ui-actions">
+        <a class="ui-btn ui-btn-outline" asp-controller="Detection" asp-action="Index">Run detection again</a>
+        <span class="ui-btn ui-btn-primary" aria-disabled="true" title="Available soon">Review open anomalies</span>
+    </div>
+</div>
+
+<section class="ui-card">
+    <div class="ui-card-head">
+        <h2 class="ui-card-title">Layout check</h2>
+        <span class="ui-badge ui-badge-blue">New</span>
+    </div>
+    <p class="ui-empty">Figures will appear here.</p>
+</section>

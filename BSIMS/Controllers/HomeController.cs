@@ -8,11 +8,6 @@ namespace BSIMS.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
-
     /// <summary>Shows the generic error page.</summary>
     /// <remarks>Anonymous, so an error during sign-in can still be displayed.</remarks>
     [AllowAnonymous]

@@ -1,31 +1,297 @@
-html {
-  font-size: 14px;
+/* =====================================================================
+   BSIMS shared styles
+   All own classes start with "ui-" so they do not clash with Bootstrap,
+   which is still used by the older pages.
+   (for me) Bootstrap also has .btn/.card/.badge/.table, so without the
+   prefix the two stylesheets would style the same class names.
+   ===================================================================== */
+
+/* ---------- Design tokens (one place to change colours and sizes) ---------- */
+:root {
+  --ui-bg: #f5f6f8;
+  --ui-surface: #ffffff;
+  --ui-border: #e3e6eb;
+  --ui-border-soft: #eef0f3;
+  --ui-border-strong: #c9ced6;
+
+  --ui-text: #1a1d23;
+  --ui-muted: #5b6472;
+  --ui-faint: #9aa1ac;
+
+  --ui-accent: #1f5fbf;
+  --ui-accent-hover: #174a96;
+  --ui-accent-soft: #eef3fb;
+
+  --ui-green-bg: #e6f4ea;  --ui-green: #1e6b34;
+  --ui-amber-bg: #fff4e0;  --ui-amber: #8a5300;
+  --ui-red-bg:   #fdecec;  --ui-red:   #a12a2a;
+  --ui-grey-bg:  #eef0f3;
+
+  /* Solid colours for the severity bar segments */
+  --ui-sev-high: #c43d3d;
+  --ui-sev-medium: #d98a00;
+  --ui-sev-low: #9aa1ac;
+
+  --ui-radius: 12px;
+  --ui-radius-sm: 8px;
+  --ui-page-max: 1800px;
+  --ui-page-pad: 20px;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
+/* ---------- Base ---------- */
+html, body { height: 100%; }
 
 body {
-  margin-bottom: 60px;
+  margin: 0;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+/* Links: underlined on hover only. */
+a { color: var(--ui-accent); text-decoration: none; }
+a:hover { color: var(--ui-accent-hover); text-decoration: underline; }
+
+/* Visible keyboard focus everywhere (accessibility). */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+.ui-muted { color: var(--ui-muted); }
+.ui-small { font-size: 13px; }
+.ui-zero { color: var(--ui-faint); }
+
+/* Text for screen readers only (e.g. a table header without visible text). */
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* ---------- Page frame: header, main, footer ---------- */
+/* Flex column so the footer stays at the bottom of short pages. */
+.ui-app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.ui-wrap {
+  width: 100%;
+  max-width: var(--ui-page-max);
+  margin: 0 auto;
+  padding-left: var(--ui-page-pad);
+  padding-right: var(--ui-page-pad);
+  box-sizing: border-box;
+}
+
+.ui-topbar { background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+
+.ui-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  min-height: 60px;
+}
+
+.ui-brand {
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ui-text);
+  letter-spacing: 0.02em;
+}
+.ui-brand:hover { color: var(--ui-text); text-decoration: none; }
+
+.ui-nav-links { display: flex; flex-wrap: wrap; gap: 4px 20px; flex: 1 1 auto; }
+
+.ui-nav-link { color: var(--ui-muted); padding-bottom: 2px; border-bottom: 2px solid transparent; }
+.ui-nav-link:hover { color: var(--ui-text); text-decoration: none; }
+.ui-nav-link.is-active { color: var(--ui-text); font-weight: 600; border-bottom-color: var(--ui-accent); }
+/* Menu items whose feature is not built yet: shown, but not clickable. */
+.ui-nav-link.is-disabled { color: var(--ui-faint); cursor: default; }
+
+.ui-nav-user { display: flex; align-items: center; gap: 20px; }
+.ui-nav-user form { margin: 0; }
+
+/* A POST button (e.g. Sign out) that looks like a nav link. */
+.ui-link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.ui-link-button:hover { color: var(--ui-text); }
+
+/* main also has .ui-wrap, which resets the padding; main.ui-main is more
+   specific, so the vertical padding set here is kept. */
+main.ui-main {
+  flex: 1 1 auto;
+  padding-top: 32px;
+  padding-bottom: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ui-footer { background: var(--ui-surface); border-top: 1px solid var(--ui-border); }
+.ui-footer .ui-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+
+/* ---------- Page header ---------- */
+.ui-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ui-page-context { margin: 0 0 4px; color: var(--ui-muted); font-size: 14px; }
+.ui-page-title { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.ui-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.ui-actions form { margin: 0; }
+
+/* ---------- Buttons (min 44 px high: touch target size) ---------- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ui-btn:hover { text-decoration: none; }
+
+/* One primary action per page; everything else outlined. */
+.ui-btn-primary { background: var(--ui-accent); color: #fff; font-weight: 600; }
+.ui-btn-primary:hover { background: var(--ui-accent-hover); color: #fff; }
+
+.ui-btn-outline { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-border-strong); }
+.ui-btn-outline:hover { background: var(--ui-bg); color: var(--ui-text); }
+
+.ui-btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
+
+.ui-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Action shown but not available yet (feature still to come). */
+.ui-btn[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+
+/* ---------- Cards ---------- */
+.ui-card {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0; /* lets wide tables shrink inside grid columns */
+}
+.ui-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ui-card-title { margin: 0; font-size: 18px; font-weight: 600; }
+
+/* Text shown when a card has no data yet. */
+.ui-empty { margin: 0; color: var(--ui-muted); font-size: 14px; }
+
+/* ---------- Key figure tiles ---------- */
+.ui-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+.ui-tile {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 18px 20px;
+}
+.ui-tile p { margin: 0; }
+.ui-tile-label { color: var(--ui-muted); font-size: 13px; }
+.ui-tile-value { font-size: 30px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ui-tile-sub { color: var(--ui-muted); font-size: 13px; }
+
+.ui-tile.is-accent { background: var(--ui-accent-soft); border-color: #d6e2f5; }
+.ui-tile.is-accent .ui-tile-label, .ui-tile.is-accent .ui-tile-value { color: var(--ui-accent-hover); }
+.ui-tile.is-high { background: var(--ui-red-bg); border-color: #f6d3d3; }
+.ui-tile.is-high .ui-tile-label, .ui-tile.is-high .ui-tile-value { color: var(--ui-red); }
+
+/* ---------- Layout grids ---------- */
+/* Wide left column + narrower right column (dashboard rows). */
+.ui-grid-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; }
+.ui-stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+/* ---------- Badges ---------- */
+.ui-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-badge-green { background: var(--ui-green-bg); color: var(--ui-green); }
+.ui-badge-amber { background: var(--ui-amber-bg); color: var(--ui-amber); }
+.ui-badge-red   { background: var(--ui-red-bg);   color: var(--ui-red); }
+.ui-badge-blue  { background: var(--ui-accent-soft); color: var(--ui-accent-hover); }
+.ui-badge-grey  { background: var(--ui-grey-bg);  color: var(--ui-muted); }
+
+/* ---------- Tables ---------- */
+.ui-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ui-table th {
+  padding: 10px 12px;
+  font-weight: 500;
+  color: var(--ui-muted);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--ui-border);
+}
+.ui-table td { padding: 11px 12px; border-bottom: 1px solid var(--ui-border-soft); vertical-align: middle; }
+.ui-table .ui-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Main link in a table row (phone number, file name): dark, blue on hover. */
+.ui-row-link { color: var(--ui-text); font-weight: 600; }
+.ui-row-link:hover { color: var(--ui-accent); }
+
+/* ---------- Small charts ---------- */
+.ui-bar { height: 8px; min-width: 80px; background: var(--ui-border-soft); border-radius: 999px; overflow: hidden; }
+.ui-bar > span { display: block; height: 100%; background: var(--ui-accent); border-radius: 999px; }
+
+/* One bar split into segments; each segment's share is set with flex-grow inline. */
+.ui-segment-bar { display: flex; gap: 2px; height: 14px; border-radius: 999px; overflow: hidden; background: var(--ui-border-soft); }
+.ui-segment-bar > span { display: block; }
+.ui-seg-high { background: var(--ui-sev-high); }
+.ui-seg-medium { background: var(--ui-sev-medium); }
+.ui-seg-low { background: var(--ui-sev-low); }
+
+.ui-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+.ui-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+/* Label + count list (workflow status card). */
+.ui-count-list { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.ui-count-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ui-border-soft);
+}
+.ui-count-list li:last-child { border-bottom: 0; }
+
+/* ---------- Narrow screens: stack the columns ---------- */
+@media (max-width: 1000px) {
+  .ui-grid-split { grid-template-columns: 1fr; }
+  .ui-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
