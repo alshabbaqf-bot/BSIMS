@@ -261,5 +261,13 @@
             button.disabled = true;
             button.textContent = "Running detection…";
         });
+
+        // Browsers can restore this page from their back/forward cache when Back is pressed,
+        // showing the old figures and the disabled button. Reload it to get the current data.
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
     </script>
 }

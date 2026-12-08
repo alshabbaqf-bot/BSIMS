@@ -14,7 +14,9 @@ public class DashboardController(IDashboardService dashboardService, ILogger<Das
     : Controller
 {
     /// <summary>Shows the dashboard.</summary>
+    /// <remarks>Not stored by browsers or proxies, so the figures are always loaded from the server.</remarks>
     [HttpGet]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public async Task<IActionResult> Index()
     {
         // NFR2 (dashboard under 5 s): the time to load the data is written to the log
