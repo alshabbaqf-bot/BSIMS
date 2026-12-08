@@ -261,6 +261,12 @@ main.ui-main {
 .ui-table td { padding: 11px 12px; border-bottom: 1px solid var(--ui-border-soft); vertical-align: middle; }
 .ui-table .ui-num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Wide tables scroll inside their card instead of making the whole page wider. */
+.ui-table-scroll { width: 100%; overflow-x: auto; }
+
+/* Long values without spaces (file names) may break onto the next line. */
+.ui-break { overflow-wrap: anywhere; }
+
 /* Main link in a table row (phone number, file name): dark, blue on hover. */
 .ui-row-link { color: var(--ui-text); font-weight: 600; }
 .ui-row-link:hover { color: var(--ui-accent); }

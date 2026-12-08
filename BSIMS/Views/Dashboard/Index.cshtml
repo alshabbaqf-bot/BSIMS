@@ -78,6 +78,7 @@
         }
         else
         {
+            <div class="ui-table-scroll">
             <table class="ui-table">
                 <thead>
                 <tr>
@@ -101,6 +102,7 @@
                 }
                 </tbody>
             </table>
+            </div>
         }
     </section>
 
@@ -172,6 +174,7 @@
         }
         else
         {
+            <div class="ui-table-scroll">
             <table class="ui-table">
                 <thead>
                 <tr><th>Number</th><th>Rule</th><th>Severity</th><th>Detected</th><th>Status</th></tr>
@@ -189,6 +192,7 @@
                 }
                 </tbody>
             </table>
+            </div>
         }
     </section>
 
@@ -204,6 +208,7 @@
         }
         else
         {
+            <div class="ui-table-scroll">
             <table class="ui-table">
                 <thead>
                 <tr><th>File</th><th>Import</th><th class="ui-num">Rows</th><th class="ui-num">New</th></tr>
@@ -213,7 +218,7 @@
                 {
                     <tr>
                         <td>
-                            <a class="ui-row-link" asp-controller="Import" asp-action="Details" asp-route-id="@upload.Id">@upload.FileName</a><br />
+                            <a class="ui-row-link ui-break" asp-controller="Import" asp-action="Details" asp-route-id="@upload.Id">@upload.FileName</a><br />
                             <span class="ui-muted ui-small">@ShowTime(upload.CompletedAtUtc ?? upload.StartedAtUtc)</span>
                         </td>
                         <td><span class="ui-badge @UiBadges.Css(upload.Status)">@UiBadges.Label(upload.Status)</span></td>
@@ -233,6 +238,7 @@
                 }
                 </tbody>
             </table>
+            </div>
         }
 
         @if (Model.LastDetectionRun is { } run)
