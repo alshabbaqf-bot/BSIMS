@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using BSIMS.Services.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,14 +10,23 @@ namespace BSIMS.Controllers;
 /// Open to every signed-in role (Admin, BSSUser).
 /// </summary>
 [Authorize]
-public class DashboardController : Controller
+public class DashboardController(IDashboardService dashboardService, ILogger<DashboardController> logger)
+    : Controller
 {
-    // (for me) Temporary: only shows the page frame. The figures come with the dashboard service.
-
     /// <summary>Shows the dashboard.</summary>
     [HttpGet]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View();
+        // NFR2 (dashboard under 5 s): the time to load the data is written to the log
+        // so it can be checked with large data sets.
+        var stopwatch = Stopwatch.StartNew();
+        var model = await dashboardService.GetDashboardAsync();
+        stopwatch.Stop();
+
+        logger.LogInformation(
+            "Dashboard data loaded in {ElapsedMs} ms ({TotalAnomalies} anomalies, {StatusChanges} status changes)",
+            stopwatch.ElapsedMilliseconds, model.TotalAnomalies, model.StatusChangesStored);
+
+        return View(model);
     }
 }
