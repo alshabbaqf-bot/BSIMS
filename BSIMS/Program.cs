@@ -1,6 +1,7 @@
 using BSIMS.Data;
 using BSIMS.Data.Seed;
 using BSIMS.Models.Identity;
+using BSIMS.Services.Anomalies;
 using BSIMS.Services.Audit;
 using BSIMS.Services.Dashboard;
 using BSIMS.Services.Detection;
@@ -80,6 +81,8 @@ builder.Services.AddSingleton<IRuleEvaluator, MaxDaysInStatusEvaluator>();
 builder.Services.AddSingleton<IRuleEvaluator, PostQuarantineStateEvaluator>();
 
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+
+builder.Services.AddScoped<IAnomalyService, AnomalyService>();
 
 var app = builder.Build();
 
