@@ -305,6 +305,19 @@ main.ui-main {
 .ui-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ui-label { font-size: 13px; font-weight: 500; color: var(--ui-muted); }
 
+/* Forms inside cards (status change, notes). */
+.ui-form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.ui-form .ui-btn { align-self: flex-start; }
+textarea.ui-input { min-height: 88px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+.ui-hint { margin: 0; font-size: 13px; color: var(--ui-muted); }
+.ui-required { color: var(--ui-red); font-weight: 600; }
+
+/* ---------- Messages after an action ---------- */
+.ui-alert { padding: 12px 16px; border: 1px solid transparent; border-radius: var(--ui-radius-sm); font-size: 14px; }
+.ui-alert.is-success { background: var(--ui-green-bg); color: var(--ui-green); border-color: #c6e5cf; }
+.ui-alert.is-warning { background: var(--ui-amber-bg); color: var(--ui-amber); border-color: #f3dcb0; }
+.ui-alert.is-error { background: var(--ui-red-bg); color: var(--ui-red); border-color: #f6d3d3; }
+
 /* Text inputs, selects and date fields share one look; 44 px high like the buttons. */
 .ui-input {
   box-sizing: border-box;

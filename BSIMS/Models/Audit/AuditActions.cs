@@ -12,11 +12,14 @@ public static class AuditActions
 
     /// <summary>A user signed out.</summary>
     public const string Logout = "Logout";
-
-    // (for me) Add ImportFile, RunDetection, UpdateAnomalyStatus, UpdateRule,
-    // CreateUser, DeactivateUser, ... as each feature is built.
     
     public const string ImportFile = "ImportFile";
     
     public const string RunDetection = "RunDetection";
+    
+    /// <summary>A user changed an anomaly's workflow status.</summary>
+    public const string UpdateAnomalyStatus = "UpdateAnomalyStatus";
+
+    /// <summary>A user added an investigation note to an anomaly.</summary>
+    public const string AddAnomalyNote = "AddAnomalyNote";
 }

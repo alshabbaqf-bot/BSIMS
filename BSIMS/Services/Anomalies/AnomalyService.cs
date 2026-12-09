@@ -1,5 +1,7 @@
 using BSIMS.Data;
 using BSIMS.Models.Anomalies;
+using BSIMS.Models.Audit;
+using BSIMS.Services.Audit;
 using BSIMS.Services.Time;
 using BSIMS.ViewModels.Anomalies;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +12,13 @@ namespace BSIMS.Services.Anomalies;
 /// Anomaly list and investigation. Filtering, counting and paging happen in the database,
 /// so only one page of rows (20) is loaded however many anomalies exist (NFR2).
 /// </summary>
-public sealed class AnomalyService(AppDbContext db) : IAnomalyService
+public sealed class AnomalyService(AppDbContext db, IAuditService auditService) : IAnomalyService
 {
     private const int PageSize = 20;
+    
+    /// <summary>Same limits as the database columns (Reason 500, NoteText 2000).</summary>
+    public const int MaxReasonLength = 500;
+    public const int MaxNoteLength = 2000;
 
     public async Task<AnomalyListViewModel> GetListAsync(AnomalyListFilter filter)
     {
@@ -76,6 +82,7 @@ public sealed class AnomalyService(AppDbContext db) : IAnomalyService
                 a.EvidenceJson,
                 a.StartHistoryId,
                 a.TriggerHistoryId,
+                a.Version,
                 // Newest first: the current state is at the top.
                 Workflow = a.StatusChanges
                     .OrderByDescending(h => h.ChangedAt)
@@ -135,7 +142,114 @@ public sealed class AnomalyService(AppDbContext db) : IAnomalyService
             anomaly.TriggerHistoryId,
             history,
             anomaly.Workflow,
-            anomaly.Notes);
+            anomaly.Notes,
+            anomaly.Version);
+    }
+        
+            public async Task<InvestigationOutcome> ChangeStatusAsync(
+        long anomalyId, AnomalyWorkflowStatus newStatus, string? reason, uint seenVersion, string userId)
+    {
+        // Tracked (no AsNoTracking): this entity is changed and saved.
+        var anomaly = await db.Anomalies.FirstOrDefaultAsync(a => a.Id == anomalyId);
+        if (anomaly is null)
+        {
+            return InvestigationOutcome.NotFound;
+        }
+
+        // Changed by someone else since the page was opened: the user must see that change first.
+        if (anomaly.Version != seenVersion)
+        {
+            return InvestigationOutcome.Conflict;
+        }
+
+        var oldStatus = anomaly.WorkflowStatus;
+        if (!oldStatus.CanMoveTo(newStatus))
+        {
+            return InvestigationOutcome.NotAllowed;
+        }
+
+        reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (newStatus.RequiresReason() && reason is null)
+        {
+            return InvestigationOutcome.ReasonRequired;
+        }
+        if (reason?.Length > MaxReasonLength)
+        {
+            return InvestigationOutcome.TooLong;
+        }
+
+        anomaly.WorkflowStatus = newStatus;
+        db.AnomalyStatusHistory.Add(new AnomalyStatusHistory
+        {
+            AnomalyId = anomaly.Id,
+            PreviousStatus = oldStatus,
+            NewStatus = newStatus,
+            Reason = reason,
+            ChangedByUserId = userId,
+            ChangedAt = DateTime.UtcNow
+        });
+
+        try
+        {
+            // One SaveChanges = one transaction: the new status and its history row are saved together or not at all.
+            // EF adds "WHERE xmin = <version read above>" to the UPDATE, so if another user saved in the
+            // few milliseconds since the check above, no row matches and nothing is overwritten.
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return InvestigationOutcome.Conflict;
+        }
+
+        // Audit after the main save (NFR6); nothing is logged when nothing was changed.
+        await auditService.LogAsync(
+            userId: userId,
+            action: AuditActions.UpdateAnomalyStatus,
+            outcome: AuditOutcome.Success,
+            entityType: nameof(Anomaly),
+            entityId: anomaly.Id.ToString(),
+            details: new { from = oldStatus.ToString(), to = newStatus.ToString(), reason });
+
+        return InvestigationOutcome.Saved;
+    }
+
+    public async Task<InvestigationOutcome> AddNoteAsync(long anomalyId, string? text, string userId)
+    {
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return InvestigationOutcome.Empty;
+        }
+        if (text.Length > MaxNoteLength)
+        {
+            return InvestigationOutcome.TooLong;
+        }
+        if (!await db.Anomalies.AnyAsync(a => a.Id == anomalyId))
+        {
+            return InvestigationOutcome.NotFound;
+        }
+
+        // Notes are only added, never edited, and do not change the anomaly row,
+        // so two people adding notes at the same time cannot overwrite each other (no version check needed).
+        var note = new AnomalyNote
+        {
+            AnomalyId = anomalyId,
+            NoteText = text,
+            CreatedByUserId = userId,
+            CreatedAt = DateTime.UtcNow
+        };
+        db.AnomalyNotes.Add(note);
+        await db.SaveChangesAsync();
+
+        await auditService.LogAsync(
+            userId: userId,
+            action: AuditActions.AddAnomalyNote,
+            outcome: AuditOutcome.Success,
+            entityType: nameof(Anomaly),
+            entityId: anomalyId.ToString(),
+            details: new { noteId = note.Id });
+
+        return InvestigationOutcome.Saved;
     }
 
     /// <summary>Adds a WHERE condition for every filter that is set.</summary>
