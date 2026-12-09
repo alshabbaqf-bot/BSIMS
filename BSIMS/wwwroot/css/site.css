@@ -319,6 +319,17 @@ main.ui-main {
   border-radius: var(--ui-radius-sm);
 }
 
+/* Safari draws native selects at its own height; with the native look removed they match the other fields.
+   The arrow is a small inline SVG. */
+select.ui-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b6472' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
 /* Filter bar: five fields in a row, buttons on their own line at the right. */
 .ui-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: end; }
 .ui-filters .ui-actions { grid-column: 1 / -1; justify-content: flex-end; }

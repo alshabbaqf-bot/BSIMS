@@ -29,10 +29,19 @@ public static class EvidenceFormatter
                 return [new EvidenceItemViewModel("Details", evidenceJson)];
             }
 
-            // ToList inside the using block: the JSON elements are only valid while the document is open.
+            // jsonb does not keep the key order the rule wrote, so the lines are ordered here:
+            // dates first in time order (the story of the case), then the other facts A–Z.
             return document.RootElement
                 .EnumerateObject()
-                .Select(property => FormatProperty(property, statusCodes, numberTypeNames))
+                .Select(property => (
+                    Item: FormatProperty(property, statusCodes, numberTypeNames),
+                    Date: property.Value.ValueKind == JsonValueKind.String && TryReadDate(property.Value.GetString(), out var date)
+                        ? date
+                        : (DateTime?)null))
+                .OrderBy(line => line.Date is null)
+                .ThenBy(line => line.Date)
+                .ThenBy(line => line.Item.Label, StringComparer.Ordinal)
+                .Select(line => line.Item)
                 .ToList();
         }
         catch (JsonException)
@@ -94,15 +103,16 @@ public static class EvidenceFormatter
     private static string FormatText(string? text)
     {
         if (string.IsNullOrEmpty(text)) return "–";
+        return TryReadDate(text, out var utc) ? UiFormat.Time(utc) : text;
+    }
 
-        if (text.Length >= 19 && text[4] == '-' && text[10] == 'T'
-            && DateTime.TryParse(text, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var utc))
-        {
-            return UiFormat.Time(utc);
-        }
-
-        return text;
+    /// <summary>True when the text is an ISO 8601 date and time (checked by shape first, so ids are never parsed).</summary>
+    private static bool TryReadDate(string? text, out DateTime utc)
+    {
+        utc = default;
+        return text is { Length: >= 19 } && text[4] == '-' && text[10] == 'T'
+               && DateTime.TryParse(text, CultureInfo.InvariantCulture,
+                   DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc);
     }
 
     /// <summary>"exitStatusId" → ["exit", "status", "id"].</summary>
