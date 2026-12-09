@@ -1,0 +1,122 @@
+@model AnomalyDetailsViewModel
+@{
+    ViewData["Title"] = $"Anomaly {Model.PhoneNumber}";
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">
+            Anomaly #@Model.Id · detected @UiFormat.Time(Model.DetectedAtUtc) by
+            <a asp-controller="Detection" asp-action="Details" asp-route-id="@Model.DetectionRunId">detection run #@Model.DetectionRunId</a>
+        </p>
+        <h1 class="ui-page-title ui-title-badges">
+            @Model.PhoneNumber
+            <span class="ui-badge @UiBadges.Css(Model.Severity)">@Model.Severity</span>
+            <span class="ui-badge @UiBadges.Css(Model.Status)">@UiBadges.Label(Model.Status)</span>
+        </h1>
+    </div>
+    <div class="ui-actions">
+        <a class="ui-btn ui-btn-outline" href="@Model.BackUrl">Back to anomalies</a>
+    </div>
+</div>
+
+<div class="ui-grid-split">
+    @* ---------- Left: what the rule found and the number's history ---------- *@
+    <div class="ui-stack">
+        <section class="ui-card" aria-labelledby="found-title">
+            <h2 id="found-title" class="ui-card-title">What was found</h2>
+            <p class="ui-explain">
+                <strong>@Model.RuleName</strong> (rule version @Model.RuleVersionNumber)
+                @if (!string.IsNullOrWhiteSpace(Model.RuleDescription))
+                {
+                    <br /><span class="ui-muted">@Model.RuleDescription</span>
+                }
+            </p>
+            <dl class="ui-facts">
+                @foreach (var item in Model.Evidence)
+                {
+                    <dt>@item.Label</dt>
+                    <dd>@item.Value</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="ui-card" aria-labelledby="history-title">
+            <div class="ui-card-head">
+                <h2 id="history-title" class="ui-card-title">Status history of @Model.PhoneNumber</h2>
+                <span class="ui-muted ui-small">Rows used by the rule are highlighted</span>
+            </div>
+            <div class="ui-table-scroll">
+            <table class="ui-table">
+                <thead>
+                <tr><th>Changed</th><th>Status</th><th>Number type</th><th>Customer</th><th>Pool</th><th>File</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.NumberHistory)
+                {
+                    var isStart = row.Id == Model.StartHistoryId;
+                    var isTrigger = row.Id == Model.TriggerHistoryId;
+                    <tr class="@(isStart || isTrigger ? "is-marked" : null)">
+                        <td>@UiFormat.Time(row.ChangedAtUtc)</td>
+                        <td>
+                            @row.StatusCode
+                            @if (isStart) { <span class="ui-tag">Start</span> }
+                            @if (isTrigger) { <span class="ui-tag">Trigger</span> }
+                        </td>
+                        <td>@row.NumberTypeName</td>
+                        <td>@(row.CustomerId ?? "–")</td>
+                        <td>@(row.PoolType ?? "–")</td>
+                        <td class="ui-muted ui-break">@row.FileName</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        </section>
+    </div>
+
+    @* ---------- Right: investigation ---------- *@
+    <div class="ui-stack">
+        @* (for me) the "Update status" card and the note form come here next. *@
+
+        <section class="ui-card" aria-labelledby="notes-title">
+            <h2 id="notes-title" class="ui-card-title">Notes (@Model.Notes.Count)</h2>
+            @if (Model.Notes.Count == 0)
+            {
+                <p class="ui-empty">No notes yet.</p>
+            }
+            else
+            {
+                <ul class="ui-notes">
+                    @foreach (var note in Model.Notes)
+                    {
+                        <li>
+                            <span class="ui-muted ui-small">@note.AuthorName · @UiFormat.Time(note.CreatedAtUtc)</span>
+                            <p>@note.Text</p>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="ui-card" aria-labelledby="workflow-title">
+            <h2 id="workflow-title" class="ui-card-title">Workflow history</h2>
+            <ul class="ui-timeline">
+                @foreach (var entry in Model.WorkflowHistory)
+                {
+                    <li>
+                        <span class="ui-badge @UiBadges.Css(entry.NewStatus)">@UiBadges.Label(entry.NewStatus)</span>
+                        <span class="ui-muted ui-small">
+                            · @(entry.ChangedByName ?? $"System (detection run #{Model.DetectionRunId})")
+                            · @UiFormat.Time(entry.ChangedAtUtc)
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(entry.Reason))
+                        {
+                            <p class="ui-timeline-reason">Reason: @entry.Reason</p>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>

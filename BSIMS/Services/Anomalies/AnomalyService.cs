@@ -51,6 +51,92 @@ public sealed class AnomalyService(AppDbContext db) : IAnomalyService
 
         return new AnomalyListViewModel(filter, items, totalCount, page, PageSize, rules);
     }
+    
+        public async Task<AnomalyDetailsViewModel?> GetDetailsAsync(long id)
+    {
+        // The anomaly with its rule, workflow history and notes in one projection.
+        // AsSplitQuery: the two lists are loaded with separate SQL queries, instead of one join
+        // that would repeat every note once per workflow entry.
+        var anomaly = await db.Anomalies
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(a => a.Id == id)
+            .Select(a => new
+            {
+                a.Id,
+                a.InventoryNumberId,
+                a.InventoryNumber.PhoneNumber,
+                RuleName = a.RuleVersion.Rule.Name,
+                RuleDescription = a.RuleVersion.Rule.Description,
+                a.RuleVersion.VersionNumber,
+                a.RuleVersion.Severity,
+                a.WorkflowStatus,
+                a.DetectedAt,
+                a.DetectionRunId,
+                a.EvidenceJson,
+                a.StartHistoryId,
+                a.TriggerHistoryId,
+                // Newest first: the current state is at the top.
+                Workflow = a.StatusChanges
+                    .OrderByDescending(h => h.ChangedAt)
+                    .ThenByDescending(h => h.Id)
+                    .Select(h => new WorkflowEntryViewModel(
+                        h.PreviousStatus,
+                        h.NewStatus,
+                        h.Reason,
+                        h.ChangedByUser != null ? h.ChangedByUser.FullName : null,
+                        h.ChangedAt))
+                    .ToList(),
+                Notes = a.Notes
+                    .OrderByDescending(n => n.CreatedAt)
+                    .ThenByDescending(n => n.Id)
+                    .Select(n => new NoteViewModel(n.NoteText, n.CreatedByUser.FullName, n.CreatedAt))
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (anomaly is null)
+        {
+            return null;
+        }
+
+        // The number's full history in the same order the rules read it (ChangedAt, then SourceAuditId).
+        var history = await db.StatusHistory
+            .AsNoTracking()
+            .Where(h => h.InventoryNumberId == anomaly.InventoryNumberId)
+            .OrderBy(h => h.ChangedAt)
+            .ThenBy(h => h.SourceAuditId)
+            .Select(h => new NumberHistoryRowViewModel(
+                h.Id,
+                h.ChangedAt,
+                h.Status.Code,
+                h.NumberType.Name,
+                h.CustomerId,
+                h.PoolType,
+                h.ImportBatch.FileName))
+            .ToListAsync();
+
+        // Small lookup tables (a few rows each) so ids in the evidence are shown as codes and names.
+        var statusCodes = await db.Statuses.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Code);
+        var numberTypeNames = await db.NumberTypes.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name);
+
+        return new AnomalyDetailsViewModel(
+            anomaly.Id,
+            anomaly.PhoneNumber,
+            anomaly.RuleName,
+            anomaly.RuleDescription,
+            anomaly.VersionNumber,
+            anomaly.Severity,
+            anomaly.WorkflowStatus,
+            anomaly.DetectedAt,
+            anomaly.DetectionRunId,
+            EvidenceFormatter.Format(anomaly.EvidenceJson, statusCodes, numberTypeNames),
+            anomaly.StartHistoryId,
+            anomaly.TriggerHistoryId,
+            history,
+            anomaly.Workflow,
+            anomaly.Notes);
+    }
 
     /// <summary>Adds a WHERE condition for every filter that is set.</summary>
     private static IQueryable<Anomaly> ApplyFilter(IQueryable<Anomaly> query, AnomalyListFilter filter)
