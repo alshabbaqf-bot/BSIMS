@@ -6,7 +6,6 @@
     // Severity order for the bar and its legend.
     Severity[] severities = [Severity.High, Severity.Medium, Severity.Low];
     var openTotal = Model.OpenAnomalies;
-    var maxRuleOpen = Model.Rules.Count == 0 ? 0 : Model.Rules.Max(r => r.Open);
 }
 @functions {
     // One date format on every page: "07 Dec 2026, 16:18" in Bahrain time.
@@ -16,9 +15,13 @@
     // Thousands separator independent of the server's language settings: 1,000,000.
     private static string ShowCount(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
-    // Bar length relative to the largest value in the table (0–100 %).
-    private static string BarWidth(int value, int max) =>
-        max == 0 ? "0%" : (value * 100.0 / max).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    // Bar length: share of the whole (0–100 %).
+    private static string BarWidth(int part, int whole) =>
+        whole == 0 ? "0%" : (part * 100.0 / whole).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+
+    // Share as a whole percentage, rounded down so "100%" only appears when everything is done.
+    private static string Percent(int part, int whole) =>
+        whole == 0 ? "–" : Math.Floor(part * 100.0 / whole).ToString("0", CultureInfo.InvariantCulture) + "%";
 }
 
 <div class="ui-page-header">
@@ -84,7 +87,7 @@
                 <tr>
                     <th>Rule</th>
                     <th>Severity</th>
-                    <th style="width: 34%"><span class="ui-sr-only">Share of open anomalies</span></th>
+                    <th style="width: 30%">Closed</th>
                     <th class="ui-num">Open</th>
                     <th class="ui-num">Total</th>
                 </tr>
@@ -92,10 +95,17 @@
                 <tbody>
                 @foreach (var rule in Model.Rules)
                 {
+                    var closed = rule.Total - rule.Open;
                     <tr>
                         <td>@rule.Name</td>
                         <td><span class="ui-badge @UiBadges.Css(rule.Severity)">@rule.Severity</span></td>
-                        <td><div class="ui-bar" aria-hidden="true"><span style="width: @BarWidth(rule.Open, maxRuleOpen)"></span></div></td>
+                        <td>
+                            @* Investigation progress of this rule: closed (Resolved / False positive) out of all its anomalies. *@
+                            <div class="ui-progress" title="@ShowCount(closed) of @ShowCount(rule.Total) closed">
+                                <div class="ui-bar is-progress" aria-hidden="true"><span style="width: @BarWidth(closed, rule.Total)"></span></div>
+                                <span class="ui-small ui-muted">@Percent(closed, rule.Total)</span>
+                            </div>
+                        </td>
                         <td class="ui-num"><strong>@ShowCount(rule.Open)</strong></td>
                         <td class="ui-num ui-muted">@ShowCount(rule.Total)</td>
                     </tr>
@@ -260,14 +270,6 @@
             const button = this.querySelector("button");
             button.disabled = true;
             button.textContent = "Running detection…";
-        });
-
-        // Browsers can restore this page from their back/forward cache when Back is pressed,
-        // showing the old figures and the disabled button. Reload it to get the current data.
-        window.addEventListener("pageshow", function (event) {
-            if (event.persisted) {
-                window.location.reload();
-            }
         });
     </script>
 }

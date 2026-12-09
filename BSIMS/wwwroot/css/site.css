@@ -275,6 +275,11 @@ main.ui-main {
 .ui-bar { height: 8px; min-width: 80px; background: var(--ui-border-soft); border-radius: 999px; overflow: hidden; }
 .ui-bar > span { display: block; height: 100%; background: var(--ui-accent); border-radius: 999px; }
 
+/* Progress bar with its percentage next to it (e.g. closed anomalies of a rule). */
+.ui-progress { display: flex; align-items: center; gap: 10px; }
+.ui-progress .ui-bar { flex: 1 1 auto; }
+.ui-bar.is-progress > span { background: var(--ui-green); }
+
 /* One bar split into segments; each segment's share is set with flex-grow inline. */
 .ui-segment-bar { display: flex; gap: 2px; height: 14px; border-radius: 999px; overflow: hidden; background: var(--ui-border-soft); }
 .ui-segment-bar > span { display: block; }
