@@ -327,6 +327,9 @@ main.ui-main {
 .ui-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
 .ui-pager-links { display: flex; align-items: center; gap: 12px; }
 
+/* Results fade while a new filter result loads. */
+.ui-card.is-loading { opacity: 0.5; pointer-events: none; transition: opacity 0.15s; }
+
 /* ---------- Narrow screens: stack the columns ---------- */
 @media (max-width: 1000px) {
   .ui-grid-split { grid-template-columns: 1fr; }

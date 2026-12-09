@@ -44,6 +44,10 @@ public sealed class AnomalyListFilter
 
     /// <summary>Any value that is not "All" or a real status counts as the default (open).</summary>
     public bool ShowsOpenOnly => !ShowsAllStatuses && SingleStatus is null;
+    
+    /// <summary>True when any filter differs from the default (open anomalies, no other filter).</summary>
+    public bool HasFilters =>
+        RuleId is not null || Severity is not null || !ShowsOpenOnly || From is not null || To is not null;
 
     public bool HasDateRangeError => From is { } from && To is { } to && from > to;
 
