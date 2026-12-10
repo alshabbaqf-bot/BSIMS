@@ -167,6 +167,27 @@
                 </ul>
             }
         </section>
+        
+        @* ---------- Workflow history ---------- *@
+        <section class="ui-card" aria-labelledby="workflow-title">
+            <h2 id="workflow-title" class="ui-card-title">Workflow history</h2>
+            <ul class="ui-timeline">
+                @foreach (var entry in Model.WorkflowHistory)
+                {
+                    <li>
+                        <span class="ui-badge @UiBadges.Css(entry.NewStatus)">@UiBadges.Label(entry.NewStatus)</span>
+                        <span class="ui-muted ui-small">
+                            · @(entry.ChangedByName ?? $"System (detection run #{Model.DetectionRunId})")
+                            · @UiFormat.Time(entry.ChangedAtUtc)
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(entry.Reason))
+                        {
+                            <p class="ui-timeline-reason">Reason: @entry.Reason</p>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
     </div>
 </div>
 
