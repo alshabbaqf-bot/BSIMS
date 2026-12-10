@@ -30,10 +30,9 @@
         <form asp-controller="Detection" asp-action="Run" method="post" id="run-detection-form">
             <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
         </form>
-        @* (for me) becomes a link to the anomaly list (open filter) in #15. *@
-        <span class="ui-btn ui-btn-primary" aria-disabled="true" title="Available soon">
-            Review open anomalies
-        </span>
+        
+        @* Opens the anomaly list with its default filter: open anomalies, newest first. *@
+        <a class="ui-btn ui-btn-primary" asp-controller="Anomalies" asp-action="Index">Review open anomalies</a>
     </div>
 </div>
 
@@ -66,7 +65,10 @@
     <section class="ui-card" aria-labelledby="rule-title">
         <div class="ui-card-head">
             <h2 id="rule-title" class="ui-card-title">Anomalies by rule</h2>
-            @* (for me) "See all" button (anomaly list grouped by rule) comes with #15. *@
+            
+            @* All statuses, so the list matches the Total column and the closed bars. *@
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index"
+               asp-route-status="@AnomalyListFilter.AllStatuses">See all</a>
         </div>
         @if (Model.Rules.Count == 0)
         {
@@ -90,7 +92,10 @@
                 {
                     var closed = rule.Total - rule.Open;
                     <tr>
-                        <td>@rule.Name</td>
+                        <td>
+                            <a class="ui-row-link" asp-controller="Anomalies" asp-action="Index"
+                               asp-route-ruleId="@rule.RuleId" asp-route-status="@AnomalyListFilter.AllStatuses">@rule.Name</a>
+                        </td>
                         <td><span class="ui-badge @UiBadges.Css(rule.Severity)">@rule.Severity</span></td>
                         <td>
                             @* Investigation progress of this rule: closed (Resolved / False positive) out of all its anomalies. *@
@@ -169,7 +174,8 @@
     <section class="ui-card" aria-labelledby="recent-title">
         <div class="ui-card-head">
             <h2 id="recent-title" class="ui-card-title">Recent anomalies</h2>
-            @* (for me) "View all" button and links on the numbers come with #15. *@
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index"
+               asp-route-status="@AnomalyListFilter.AllStatuses">View all</a>
         </div>
         @if (Model.RecentAnomalies.Count == 0)
         {
@@ -186,7 +192,10 @@
                 @foreach (var anomaly in Model.RecentAnomalies)
                 {
                     <tr>
-                        <td><strong>@anomaly.PhoneNumber</strong></td>
+                        <td>
+                            <a class="ui-row-link" asp-controller="Anomalies" asp-action="Details"
+                               asp-route-id="@anomaly.Id">@anomaly.PhoneNumber</a>
+                        </td>
                         <td>@anomaly.RuleName</td>
                         <td><span class="ui-badge @UiBadges.Css(anomaly.Severity)">@anomaly.Severity</span></td>
                         <td>@UiFormat.Time(anomaly.DetectedAtUtc)</td>
