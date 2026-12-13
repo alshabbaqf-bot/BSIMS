@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Claims;
 using BSIMS.Models.Anomalies;
 using BSIMS.Services.Anomalies;
+using BSIMS.Services.Time;
 using BSIMS.ViewModels.Anomalies;
 using BSIMS.ViewModels.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -31,6 +33,22 @@ public sealed class AnomaliesController(IAnomalyService anomalies, ILogger<Anoma
             stopwatch.ElapsedMilliseconds, model.TotalCount, model.Page);
 
         return View(model);
+    }
+    
+    /// <summary>
+    /// Downloads every anomaly matching the list filters as a CSV file (FR8).
+    /// Same filters as <see cref="Index"/>, so the file matches what the user filtered.
+    /// </summary>
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Export([FromQuery] AnomalyListFilter filter)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var content = await anomalies.ExportCsvAsync(filter, userId);
+
+        // Bahrain time in the name, so several exports on one day can be told apart.
+        var stamp = BahrainTime.FromUtc(DateTime.UtcNow).ToString("yyyy-MM-dd_HHmm", CultureInfo.InvariantCulture);
+        return File(content, "text/csv", $"bsims_anomalies_{stamp}.csv");
     }
     
     /// <summary>One anomaly with everything needed to investigate it.</summary>
