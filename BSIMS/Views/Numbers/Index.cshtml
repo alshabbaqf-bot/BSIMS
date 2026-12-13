@@ -35,7 +35,7 @@
 else if (Model.PhoneNumber is not null && Model.Number is null)
 {
     <section class="ui-card">
-        <p class="ui-empty">No number @Model.PhoneNumber in the uploaded data. A number appears here after a file containing it is uploaded.</p>
+        <p class="ui-empty"><strong>@Model.PhoneNumber</strong> not found. It has no status history in the uploaded files.</p>
     </section>
 }
 else if (Model.Number is { } number)
