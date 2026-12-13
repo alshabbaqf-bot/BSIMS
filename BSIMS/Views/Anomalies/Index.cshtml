@@ -82,10 +82,18 @@
         <h2 id="results-title" class="ui-card-title">
             @UiFormat.Count(Model.TotalCount) @(Model.TotalCount == 1 ? "anomaly" : "anomalies") found
         </h2>
-        @if (filter.HasFilters)
-        {
-            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index">Clear filters</a>
-        }
+        <div class="ui-actions">
+            @* Same filters as the list; the file has every matching row, not only this page. *@
+            @if (Model.TotalCount > 0)
+            {
+                <a class="ui-btn ui-btn-outline ui-btn-sm" asp-action="Export"
+                   asp-all-route-data="@filter.ToRouteValues(1)">Export CSV</a>
+            }
+            @if (filter.HasFilters)
+            {
+                <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index">Clear filters</a>
+            }
+        </div>
     </div>
 
     @if (filter.HasDateRangeError)

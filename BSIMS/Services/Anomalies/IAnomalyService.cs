@@ -9,6 +9,9 @@ public interface IAnomalyService
     /// <summary>One page of anomalies matching the filters, newest first.</summary>
     Task<AnomalyListViewModel> GetListAsync(AnomalyListFilter filter);
     
+    /// <summary>All anomalies matching the filters (no paging) as a CSV file; the export is audited.</summary>
+    Task<byte[]> ExportCsvAsync(AnomalyListFilter filter, string userId);
+    
     /// <summary>The anomaly with its evidence, the number's history, workflow history and notes; null if it does not exist.</summary>
     Task<AnomalyDetailsViewModel?> GetDetailsAsync(long id);
     

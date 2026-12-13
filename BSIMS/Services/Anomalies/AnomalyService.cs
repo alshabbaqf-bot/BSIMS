@@ -2,6 +2,7 @@ using BSIMS.Data;
 using BSIMS.Models.Anomalies;
 using BSIMS.Models.Audit;
 using BSIMS.Services.Audit;
+using BSIMS.Services.Numbers;
 using BSIMS.Services.Time;
 using BSIMS.ViewModels.Anomalies;
 using Microsoft.EntityFrameworkCore;
@@ -30,23 +31,9 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
         var lastPage = Math.Max(1, (totalCount + PageSize - 1) / PageSize);
         var page = Math.Clamp(filter.Page, 1, lastPage);
 
-        // Newest first; Id breaks ties because one detection run saves many anomalies at the same time.
-        // A stable order also keeps paging correct (no row on two pages).
-        var items = await query
-            .OrderByDescending(a => a.DetectedAt)
-            .ThenByDescending(a => a.Id)
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(a => new AnomalyListItemViewModel(
-                a.Id,
-                a.InventoryNumber.PhoneNumber,
-                a.RuleVersion.Rule.Name,
-                a.RuleVersion.Severity,
-                a.DetectedAt,
-                a.WorkflowStatus,
-                // Only changes made by a person; the first "New" entry is written by detection (no user).
-                a.StatusChanges.Where(h => h.ChangedByUserId != null).Max(h => (DateTime?)h.ChangedAt),
-                a.Notes.Count))
+        var items = await ToListItems(NewestFirst(query)
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize))
             .ToListAsync();
 
         var rules = await db.Rules
@@ -56,6 +43,26 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
             .ToListAsync();
 
         return new AnomalyListViewModel(filter, items, totalCount, page, PageSize, rules);
+    }
+    
+    
+    public async Task<byte[]> ExportCsvAsync(AnomalyListFilter filter, string userId)
+    {
+        // Every matching anomaly, not one page: the file is for working outside the app (e.g. in Excel).
+        var rows = await ToListItems(NewestFirst(ApplyFilter(db.Anomalies.AsNoTracking(), filter)))
+            .ToListAsync();
+
+        var content = AnomalyCsvWriter.Write(rows);
+
+        // Exporting copies data out of the system, so it is recorded like other important actions (NFR6).
+        await auditService.LogAsync(
+            userId: userId,
+            action: AuditActions.ExportAnomalies,
+            outcome: AuditOutcome.Success,
+            entityType: nameof(Anomaly),
+            details: new { rows = rows.Count, filters = filter.ToRouteValues(page: 1) });
+
+        return content;
     }
     
         public async Task<AnomalyDetailsViewModel?> GetDetailsAsync(long id)
@@ -108,20 +115,7 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
         }
 
         // The number's full history in the same order the rules read it (ChangedAt, then SourceAuditId).
-        var history = await db.StatusHistory
-            .AsNoTracking()
-            .Where(h => h.InventoryNumberId == anomaly.InventoryNumberId)
-            .OrderBy(h => h.ChangedAt)
-            .ThenBy(h => h.SourceAuditId)
-            .Select(h => new NumberHistoryRowViewModel(
-                h.Id,
-                h.ChangedAt,
-                h.Status.Code,
-                h.NumberType.Name,
-                h.CustomerId,
-                h.PoolType,
-                h.ImportBatch.FileName))
-            .ToListAsync();
+        var history = await NumberService.HistoryRows(db, anomaly.InventoryNumberId).ToListAsync();
 
         // Small lookup tables (a few rows each) so ids in the evidence are shown as codes and names.
         var statusCodes = await db.Statuses.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Code);
@@ -290,4 +284,24 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
 
         return query;
     }
+    
+    /// <summary>
+    /// Newest first; Id breaks ties because one detection run saves many anomalies at the same time.
+    /// A stable order also keeps paging correct (no row on two pages).
+    /// </summary>
+    internal static IQueryable<Anomaly> NewestFirst(IQueryable<Anomaly> query) =>
+        query.OrderByDescending(a => a.DetectedAt).ThenByDescending(a => a.Id);
+
+    /// <summary>The columns of one list row, shared by the list page and the CSV export.</summary>
+    internal static IQueryable<AnomalyListItemViewModel> ToListItems(IQueryable<Anomaly> query) =>
+        query.Select(a => new AnomalyListItemViewModel(
+            a.Id,
+            a.InventoryNumber.PhoneNumber,
+            a.RuleVersion.Rule.Name,
+            a.RuleVersion.Severity,
+            a.DetectedAt,
+            a.WorkflowStatus,
+            // Only changes made by a person; the first "New" entry is written by detection (no user).
+            a.StatusChanges.Where(h => h.ChangedByUserId != null).Max(h => (DateTime?)h.ChangedAt),
+            a.Notes.Count));
 }

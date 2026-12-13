@@ -22,4 +22,8 @@ public static class AuditActions
 
     /// <summary>A user added an investigation note to an anomaly.</summary>
     public const string AddAnomalyNote = "AddAnomalyNote";
+    
+    
+    /// <summary>A user downloaded the anomaly list as a file.</summary>
+    public const string ExportAnomalies = "ExportAnomalies";
 }

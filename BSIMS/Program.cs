@@ -8,6 +8,7 @@ using BSIMS.Services.Detection;
 using BSIMS.Services.Detection.Evaluators;
 using BSIMS.Services.Identity;
 using BSIMS.Services.Import;
+using BSIMS.Services.Numbers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +84,8 @@ builder.Services.AddSingleton<IRuleEvaluator, PostQuarantineStateEvaluator>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 builder.Services.AddScoped<IAnomalyService, AnomalyService>();
+
+builder.Services.AddScoped<INumberService, NumberService>();
 
 var app = builder.Build();
 

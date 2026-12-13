@@ -1,0 +1,102 @@
+@model NumberSearchViewModel
+@{
+    ViewData["Title"] = "Number search";
+
+    // Anomalies opened from here come back to this number.
+    var numberUrl = Url.Action("Index", "Numbers", new { number = Model.PhoneNumber });
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Find one number and see everything stored for it</p>
+        <h1 class="ui-page-title">Number search</h1>
+    </div>
+</div>
+
+@* GET form: the number is in the address, so a result can be linked and Back works. *@
+<section class="ui-card" aria-label="Search">
+    <form class="ui-search" method="get" asp-controller="Numbers" asp-action="Index">
+        <div class="ui-field">
+            <label class="ui-label" for="number">Phone number</label>
+            <input class="ui-input" type="search" id="number" name="number" value="@Model.Query"
+                   inputmode="tel" autocomplete="off" required />
+        </div>
+        <button type="submit" class="ui-btn ui-btn-primary">Search</button>
+    </form>
+    <p class="ui-hint">8-digit Bahraini number. +973, 00973, spaces and dashes are removed automatically.</p>
+</section>
+
+@if (Model.HasQuery && Model.PhoneNumber is null)
+{
+    <div class="ui-alert is-error" role="alert">
+        "@Model.Query" is not a valid number. Enter an 8-digit Bahraini number, e.g. 30000013 or +973 3000 0013.
+    </div>
+}
+else if (Model.PhoneNumber is not null && Model.Number is null)
+{
+    <section class="ui-card">
+        <p class="ui-empty"><strong>@Model.PhoneNumber</strong> not found. It has no status history in the uploaded files.</p>
+    </section>
+}
+else if (Model.Number is { } number)
+{
+    var latest = number.Latest;
+
+    <div class="ui-grid-split">
+        <section class="ui-card" aria-labelledby="facts-title">
+            <h2 id="facts-title" class="ui-card-title">@number.PhoneNumber</h2>
+            <dl class="ui-facts">
+                <dt>Current status</dt><dd>@(number.CurrentStatusCode ?? "–")</dd>
+                <dt>In this status since</dt><dd>@(number.CurrentStatusSinceUtc is { } since ? UiFormat.Time(since) : "–")</dd>
+                <dt>Number type</dt><dd>@(latest?.NumberTypeName ?? "–")</dd>
+                <dt>Customer</dt><dd>@(latest?.CustomerId ?? "–")</dd>
+                <dt>BTC number</dt><dd>@(number.IsBtcNumber ? "Yes" : "No")</dd>
+                <dt>Vanity category</dt><dd>@(number.VanityCategory?.ToString() ?? "–")</dd>
+                <dt>Status changes stored</dt><dd>@UiFormat.Count(number.History.Count)</dd>
+            </dl>
+        </section>
+
+        <section class="ui-card" aria-labelledby="anomalies-title">
+            <h2 id="anomalies-title" class="ui-card-title">Anomalies for this number (@number.Anomalies.Count)</h2>
+            @if (number.Anomalies.Count == 0)
+            {
+                <p class="ui-empty">No anomalies found for this number.</p>
+            }
+            else
+            {
+                <div class="ui-table-scroll">
+                    <table class="ui-table">
+                        <thead>
+                        <tr><th>ID</th><th>Rule</th><th>Severity</th><th>Detected</th><th>Status</th><th><span class="ui-sr-only">Actions</span></th></tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in number.Anomalies)
+                        {
+                            <tr>
+                                <td class="ui-muted">#@item.Id</td>
+                                <td>@item.RuleName</td>
+                                <td><span class="ui-badge @UiBadges.Css(item.Severity)">@item.Severity</span></td>
+                                <td>@UiFormat.Time(item.DetectedAtUtc)</td>
+                                <td><span class="ui-badge @UiBadges.Css(item.Status)">@UiBadges.Label(item.Status)</span></td>
+                                <td class="ui-num">
+                                    <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Details"
+                                       asp-route-id="@item.Id" asp-route-returnUrl="@numberUrl"
+                                       aria-label="View anomaly @item.Id">View</a>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+
+    <section class="ui-card" aria-labelledby="history-title">
+        <div class="ui-card-head">
+            <h2 id="history-title" class="ui-card-title">Status history (@UiFormat.Count(number.History.Count) changes)</h2>
+            <span class="ui-muted ui-small">Newest first</span>
+        </div>
+        <partial name="_NumberHistoryTable" model="new NumberHistoryTableViewModel(number.History)" />
+    </section>
+}
