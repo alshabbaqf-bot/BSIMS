@@ -5,13 +5,14 @@
 @{
     // Which menu item is underlined: the controller decides the section.
     // (for me) Detection pages are opened from the dashboard ("Run detection again"),
-    // so they count as the Dashboard section. Add Anomalies/Numbers/History here in #15/#16.
+    // so they count as the Dashboard section.
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var section = controller switch
     {
         "Dashboard" or "Detection" => "Dashboard",
         "Import" => "Upload",
         "Anomalies" => "Anomalies",
+        "Numbers" => "Numbers",
         _ => string.Empty
     };
 
@@ -46,11 +47,8 @@
                        asp-controller="Import" asp-action="Upload">Upload</a>
                     <a class="@NavClass("Anomalies")" aria-current="@AriaCurrent("Anomalies")"
                        asp-controller="Anomalies" asp-action="Index">Anomalies</a>
-
-                    @* Features not built yet: visible so the menu is complete, but not clickable.
-                       (for me) add Numbers/History here in #16. *@
-                    <span class="ui-nav-link is-disabled" title="Available soon">Numbers</span>
-                    <span class="ui-nav-link is-disabled" title="Available soon">History</span>
+                    <a class="@NavClass("Numbers")" aria-current="@AriaCurrent("Numbers")"
+                       asp-controller="Numbers" asp-action="Index">Numbers</a>
                 </div>
 
                 <partial name="_LoginPartial" />

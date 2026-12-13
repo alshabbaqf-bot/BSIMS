@@ -17,7 +17,7 @@
         </h1>
     </div>
     <div class="ui-actions">
-        <a class="ui-btn ui-btn-outline" href="@Model.BackUrl">Back to anomalies</a>
+        <a class="ui-btn ui-btn-outline" href="@Model.BackUrl">Back</a>
     </div>
 </div>
 
@@ -59,34 +59,12 @@
         <section class="ui-card" aria-labelledby="history-title">
             <div class="ui-card-head">
                 <h2 id="history-title" class="ui-card-title">Status history of @Model.PhoneNumber</h2>
-                <span class="ui-muted ui-small">Rows used by the rule are highlighted</span>
+                <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Numbers" asp-action="Index"
+                   asp-route-number="@Model.PhoneNumber">Open number</a>
             </div>
-            <div class="ui-table-scroll">
-                <table class="ui-table">
-                    <thead>
-                    <tr><th>Changed</th><th>Status</th><th>Number type</th><th>Customer</th><th>Pool</th><th>File</th></tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var row in Model.NumberHistory)
-                    {
-                        var isStart = row.Id == Model.StartHistoryId;
-                        var isTrigger = row.Id == Model.TriggerHistoryId;
-                        <tr class="@(isStart || isTrigger ? "is-marked" : null)">
-                            <td>@UiFormat.Time(row.ChangedAtUtc)</td>
-                            <td>
-                                @row.StatusCode
-                                @if (isStart) { <span class="ui-tag">Start</span> }
-                                @if (isTrigger) { <span class="ui-tag">Trigger</span> }
-                            </td>
-                            <td>@row.NumberTypeName</td>
-                            <td>@(row.CustomerId ?? "–")</td>
-                            <td>@(row.PoolType ?? "–")</td>
-                            <td class="ui-muted ui-break">@row.FileName</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+            <p class="ui-hint">Rows used by the rule are highlighted.</p>
+            <partial name="_NumberHistoryTable"
+                     model="new NumberHistoryTableViewModel(Model.NumberHistory, Model.StartHistoryId, Model.TriggerHistoryId)" />
         </section>
     </div>
 

@@ -1,0 +1,29 @@
+@model NumberHistoryTableViewModel
+@* Status history of one number (anomaly details and number page).
+   Rows used by a rule are marked when their ids are given. *@
+<div class="ui-table-scroll">
+    <table class="ui-table">
+        <thead>
+        <tr><th>Changed</th><th>Status</th><th>Number type</th><th>Customer</th><th>Pool</th><th>File</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            var isStart = row.Id == Model.StartHistoryId;
+            var isTrigger = row.Id == Model.TriggerHistoryId;
+            <tr class="@(isStart || isTrigger ? "is-marked" : null)">
+                <td>@UiFormat.Time(row.ChangedAtUtc)</td>
+                <td>
+                    @row.StatusCode
+                    @if (isStart) { <span class="ui-tag">Start</span> }
+                    @if (isTrigger) { <span class="ui-tag">Trigger</span> }
+                </td>
+                <td>@row.NumberTypeName</td>
+                <td>@(row.CustomerId ?? "–")</td>
+                <td>@(row.PoolType ?? "–")</td>
+                <td class="ui-muted ui-break">@row.FileName</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

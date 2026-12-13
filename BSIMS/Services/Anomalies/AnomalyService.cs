@@ -2,6 +2,7 @@ using BSIMS.Data;
 using BSIMS.Models.Anomalies;
 using BSIMS.Models.Audit;
 using BSIMS.Services.Audit;
+using BSIMS.Services.Numbers;
 using BSIMS.Services.Time;
 using BSIMS.ViewModels.Anomalies;
 using Microsoft.EntityFrameworkCore;
@@ -114,20 +115,7 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
         }
 
         // The number's full history in the same order the rules read it (ChangedAt, then SourceAuditId).
-        var history = await db.StatusHistory
-            .AsNoTracking()
-            .Where(h => h.InventoryNumberId == anomaly.InventoryNumberId)
-            .OrderBy(h => h.ChangedAt)
-            .ThenBy(h => h.SourceAuditId)
-            .Select(h => new NumberHistoryRowViewModel(
-                h.Id,
-                h.ChangedAt,
-                h.Status.Code,
-                h.NumberType.Name,
-                h.CustomerId,
-                h.PoolType,
-                h.ImportBatch.FileName))
-            .ToListAsync();
+        var history = await NumberService.HistoryRows(db, anomaly.InventoryNumberId).ToListAsync();
 
         // Small lookup tables (a few rows each) so ids in the evidence are shown as codes and names.
         var statusCodes = await db.Statuses.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Code);
@@ -301,11 +289,11 @@ public sealed class AnomalyService(AppDbContext db, IAuditService auditService) 
     /// Newest first; Id breaks ties because one detection run saves many anomalies at the same time.
     /// A stable order also keeps paging correct (no row on two pages).
     /// </summary>
-    private static IQueryable<Anomaly> NewestFirst(IQueryable<Anomaly> query) =>
+    internal static IQueryable<Anomaly> NewestFirst(IQueryable<Anomaly> query) =>
         query.OrderByDescending(a => a.DetectedAt).ThenByDescending(a => a.Id);
 
     /// <summary>The columns of one list row, shared by the list page and the CSV export.</summary>
-    private static IQueryable<AnomalyListItemViewModel> ToListItems(IQueryable<Anomaly> query) =>
+    internal static IQueryable<AnomalyListItemViewModel> ToListItems(IQueryable<Anomaly> query) =>
         query.Select(a => new AnomalyListItemViewModel(
             a.Id,
             a.InventoryNumber.PhoneNumber,

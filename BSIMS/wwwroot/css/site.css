@@ -347,6 +347,10 @@ select.ui-input {
 .ui-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: end; }
 .ui-filters .ui-actions { grid-column: 1 / -1; justify-content: flex-end; }
 
+/* ---------- Number search ---------- */
+.ui-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.ui-search .ui-field { flex: 0 1 420px; min-width: 240px; }
+
 /* ---------- Paging ---------- */
 .ui-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
 .ui-pager-links { display: flex; align-items: center; gap: 12px; }
