@@ -90,7 +90,8 @@
 
     @if (filter.HasDateRangeError)
     {
-        <p class="ui-page-context">Detected problems, newest first</p>    }
+        <div class="ui-alert is-error" role="alert">"Detected from" must be on or before "Detected to".</div>
+    }
     else if (Model.TotalCount == 0)
     {
         <p class="ui-empty">No anomalies match these filters.</p>
