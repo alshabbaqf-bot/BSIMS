@@ -8,13 +8,6 @@
     var openTotal = Model.OpenAnomalies;
 }
 @functions {
-    // One date format on every page: "07 Dec 2026, 16:18" in Bahrain time.
-    private static string ShowTime(DateTime utc) =>
-        BahrainTime.FromUtc(utc).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
-
-    // Thousands separator independent of the server's language settings: 1,000,000.
-    private static string ShowCount(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
-
     // Bar length: share of the whole (0–100 %).
     private static string BarWidth(int part, int whole) =>
         whole == 0 ? "0%" : (part * 100.0 / whole).ToString("0.#", CultureInfo.InvariantCulture) + "%";
@@ -27,7 +20,7 @@
 <div class="ui-page-header">
     <div>
         <p class="ui-page-context">
-            @(Model.LastUploadAtUtc is { } lastUpload ? $"Last upload: {ShowTime(lastUpload)}" : "No data uploaded yet")
+            @(Model.LastUploadAtUtc is { } lastUpload ? $"Last upload: {UiFormat.Time(lastUpload)}" : "No data uploaded yet")
         </p>
         <h1 class="ui-page-title">Dashboard</h1>
     </div>
@@ -37,10 +30,9 @@
         <form asp-controller="Detection" asp-action="Run" method="post" id="run-detection-form">
             <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
         </form>
-        @* (for me) becomes a link to the anomaly list (open filter) in #15. *@
-        <span class="ui-btn ui-btn-primary" aria-disabled="true" title="Available soon">
-            Review open anomalies
-        </span>
+        
+        @* Opens the anomaly list with its default filter: open anomalies, newest first. *@
+        <a class="ui-btn ui-btn-primary" asp-controller="Anomalies" asp-action="Index">Review open anomalies</a>
     </div>
 </div>
 
@@ -48,23 +40,23 @@
 <section class="ui-tiles" aria-label="Key figures">
     <div class="ui-tile is-accent">
         <p class="ui-tile-label">Open anomalies</p>
-        <p class="ui-tile-value">@ShowCount(Model.OpenAnomalies)</p>
+        <p class="ui-tile-value">@UiFormat.Count(Model.OpenAnomalies)</p>
         <p class="ui-tile-sub">New, Acknowledged or Investigating</p>
     </div>
     <div class="ui-tile is-high">
         <p class="ui-tile-label">High severity open</p>
-        <p class="ui-tile-value">@ShowCount(Model.HighSeverityOpen)</p>
+        <p class="ui-tile-value">@UiFormat.Count(Model.HighSeverityOpen)</p>
         <p class="ui-tile-sub">To check first</p>
     </div>
     <div class="ui-tile">
         <p class="ui-tile-label">Total anomalies</p>
-        <p class="ui-tile-value">@ShowCount(Model.TotalAnomalies)</p>
-        <p class="ui-tile-sub">@ShowCount(Model.ClosedAnomalies) closed (Resolved / False positive)</p>
+        <p class="ui-tile-value">@UiFormat.Count(Model.TotalAnomalies)</p>
+        <p class="ui-tile-sub">@UiFormat.Count(Model.ClosedAnomalies) closed (Resolved / False positive)</p>
     </div>
     <div class="ui-tile">
         <p class="ui-tile-label">Numbers monitored</p>
-        <p class="ui-tile-value">@ShowCount(Model.NumbersMonitored)</p>
-        <p class="ui-tile-sub">@ShowCount(Model.StatusChangesStored) status changes stored</p>
+        <p class="ui-tile-value">@UiFormat.Count(Model.NumbersMonitored)</p>
+        <p class="ui-tile-sub">@UiFormat.Count(Model.StatusChangesStored) status changes stored</p>
     </div>
 </section>
 
@@ -73,7 +65,10 @@
     <section class="ui-card" aria-labelledby="rule-title">
         <div class="ui-card-head">
             <h2 id="rule-title" class="ui-card-title">Anomalies by rule</h2>
-            @* (for me) "See all" button (anomaly list grouped by rule) comes with #15. *@
+            
+            @* All statuses, so the list matches the Total column and the closed bars. *@
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index"
+               asp-route-status="@AnomalyListFilter.AllStatuses">See all</a>
         </div>
         @if (Model.Rules.Count == 0)
         {
@@ -97,17 +92,20 @@
                 {
                     var closed = rule.Total - rule.Open;
                     <tr>
-                        <td>@rule.Name</td>
+                        <td>
+                            <a class="ui-row-link" asp-controller="Anomalies" asp-action="Index"
+                               asp-route-ruleId="@rule.RuleId" asp-route-status="@AnomalyListFilter.AllStatuses">@rule.Name</a>
+                        </td>
                         <td><span class="ui-badge @UiBadges.Css(rule.Severity)">@rule.Severity</span></td>
                         <td>
                             @* Investigation progress of this rule: closed (Resolved / False positive) out of all its anomalies. *@
-                            <div class="ui-progress" title="@ShowCount(closed) of @ShowCount(rule.Total) closed">
+                            <div class="ui-progress" title="@UiFormat.Count(closed) of @UiFormat.Count(rule.Total) closed">
                                 <div class="ui-bar is-progress" aria-hidden="true"><span style="width: @BarWidth(closed, rule.Total)"></span></div>
                                 <span class="ui-small ui-muted">@Percent(closed, rule.Total)</span>
                             </div>
                         </td>
-                        <td class="ui-num"><strong>@ShowCount(rule.Open)</strong></td>
-                        <td class="ui-num ui-muted">@ShowCount(rule.Total)</td>
+                        <td class="ui-num"><strong>@UiFormat.Count(rule.Open)</strong></td>
+                        <td class="ui-num ui-muted">@UiFormat.Count(rule.Total)</td>
                     </tr>
                 }
                 </tbody>
@@ -139,7 +137,7 @@
                     {
                         <span>
                             <i class="ui-dot ui-seg-@severity.ToString().ToLowerInvariant()"></i>@severity
-                            <strong>@ShowCount(Model.OpenBySeverity[severity])</strong>
+                            <strong>@UiFormat.Count(Model.OpenBySeverity[severity])</strong>
                         </span>
                     }
                 </div>
@@ -157,7 +155,7 @@
                         @if (count > 0)
                         {
                             <span class="ui-badge @UiBadges.Css(status)">@UiBadges.Label(status)</span>
-                            <strong>@ShowCount(count)</strong>
+                            <strong>@UiFormat.Count(count)</strong>
                         }
                         else
                         {
@@ -176,7 +174,8 @@
     <section class="ui-card" aria-labelledby="recent-title">
         <div class="ui-card-head">
             <h2 id="recent-title" class="ui-card-title">Recent anomalies</h2>
-            @* (for me) "View all" button and links on the numbers come with #15. *@
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index"
+               asp-route-status="@AnomalyListFilter.AllStatuses">View all</a>
         </div>
         @if (Model.RecentAnomalies.Count == 0)
         {
@@ -193,10 +192,13 @@
                 @foreach (var anomaly in Model.RecentAnomalies)
                 {
                     <tr>
-                        <td><strong>@anomaly.PhoneNumber</strong></td>
+                        <td>
+                            <a class="ui-row-link" asp-controller="Anomalies" asp-action="Details"
+                               asp-route-id="@anomaly.Id">@anomaly.PhoneNumber</a>
+                        </td>
                         <td>@anomaly.RuleName</td>
                         <td><span class="ui-badge @UiBadges.Css(anomaly.Severity)">@anomaly.Severity</span></td>
-                        <td>@ShowTime(anomaly.DetectedAtUtc)</td>
+                        <td>@UiFormat.Time(anomaly.DetectedAtUtc)</td>
                         <td><span class="ui-badge @UiBadges.Css(anomaly.Status)">@UiBadges.Label(anomaly.Status)</span></td>
                     </tr>
                 }
@@ -229,14 +231,14 @@
                     <tr>
                         <td>
                             <a class="ui-row-link ui-break" asp-controller="Import" asp-action="Details" asp-route-id="@upload.Id">@upload.FileName</a><br />
-                            <span class="ui-muted ui-small">@ShowTime(upload.CompletedAtUtc ?? upload.StartedAtUtc)</span>
+                            <span class="ui-muted ui-small">@UiFormat.Time(upload.CompletedAtUtc ?? upload.StartedAtUtc)</span>
                         </td>
                         <td><span class="ui-badge @UiBadges.Css(upload.Status)">@UiBadges.Label(upload.Status)</span></td>
-                        <td class="ui-num">@ShowCount(upload.TotalRows)</td>
+                        <td class="ui-num">@UiFormat.Count(upload.TotalRows)</td>
                         <td class="ui-num">
                             @if (upload.NewAnomalies is { } newCount)
                             {
-                                <span class="@(newCount == 0 ? "ui-zero" : null)"><strong>@ShowCount(newCount)</strong></span>
+                                <span class="@(newCount == 0 ? "ui-zero" : null)"><strong>@UiFormat.Count(newCount)</strong></span>
                             }
                             else
                             {
@@ -256,7 +258,7 @@
             <p class="ui-muted ui-small" style="margin: 0;">
                 Last detection:
                 <a asp-controller="Detection" asp-action="Details" asp-route-id="@run.Id">run #@run.Id</a>
-                · @ShowTime(run.StartedAtUtc)
+                · @UiFormat.Time(run.StartedAtUtc)
                 <span class="ui-badge @UiBadges.Css(run.Status)" style="margin-left: 8px;">@run.Status</span>
             </p>
         }

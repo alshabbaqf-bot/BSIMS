@@ -1,0 +1,204 @@
+@using System.Globalization
+@model AnomalyListViewModel
+@{
+    ViewData["Title"] = "Anomalies";
+
+    var filter = Model.Filter;
+    Severity[] severities = [Severity.High, Severity.Medium, Severity.Low];
+
+    // Address of this exact list (filters + page). The details page uses it for "Back to anomalies".
+    var returnUrl = Url.Action("Index", filter.ToRouteValues(Model.Page));
+
+    // Date input value: the browser expects yyyy-MM-dd.
+    static string? DateValue(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Detected problems, newest first</p>
+        <h1 class="ui-page-title">Anomalies</h1>
+    </div>
+</div>
+
+@* ---------- Filters (GET: the filters become part of the address) ---------- *@
+<section class="ui-card" aria-label="Filters">
+    <form id="anomaly-filters" class="ui-filters" method="get" asp-controller="Anomalies" asp-action="Index">
+        <div class="ui-field">
+            <label class="ui-label" for="filter-rule">Rule</label>
+            <select class="ui-input" id="filter-rule" name="ruleId">
+                <option value="">All rules</option>
+                @foreach (var rule in Model.Rules)
+                {
+                    <option value="@rule.Id" selected="@(filter.RuleId == rule.Id)">@rule.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="ui-field">
+            <label class="ui-label" for="filter-severity">Severity</label>
+            <select class="ui-input" id="filter-severity" name="severity">
+                <option value="">All severities</option>
+                @foreach (var severity in severities)
+                {
+                    <option value="@severity" selected="@(filter.Severity == severity)">@severity</option>
+                }
+            </select>
+        </div>
+
+        <div class="ui-field">
+            <label class="ui-label" for="filter-status">Status</label>
+            @* "Open" (default) groups New, Acknowledged and Investigating in one choice, so the filter
+               can never ask for "open" and a closed status at the same time. *@
+            <select class="ui-input" id="filter-status" name="status">
+                <option value="@AnomalyListFilter.OpenStatuses" selected="@filter.ShowsOpenOnly">Open (New, Acknowledged, Investigating)</option>
+                <option value="@AnomalyListFilter.AllStatuses" selected="@filter.ShowsAllStatuses">All statuses</option>
+                @foreach (var status in Enum.GetValues<AnomalyWorkflowStatus>())
+                {
+                    <option value="@status" selected="@(filter.SingleStatus == status)">@UiBadges.Label(status)</option>
+                }
+            </select>
+        </div>
+
+        <div class="ui-field">
+            <label class="ui-label" for="filter-from">Detected from</label>
+            <input class="ui-input" type="date" id="filter-from" name="from" value="@DateValue(filter.From)" />
+        </div>
+
+        <div class="ui-field">
+            <label class="ui-label" for="filter-to">Detected to</label>
+            <input class="ui-input" type="date" id="filter-to" name="to" value="@DateValue(filter.To)" />
+        </div>
+
+        @* Dropdowns apply themselves (script below); a date range needs both dates first, so it applies with this button (or Enter). *@
+        <div class="ui-actions">
+            <button type="submit" class="ui-btn ui-btn-outline">Apply dates</button>
+        </div>
+    </form>
+</section>
+
+@* ---------- Results ---------- *@
+<section id="anomaly-results" class="ui-card" aria-labelledby="results-title">
+    <div class="ui-card-head">
+        <h2 id="results-title" class="ui-card-title">
+            @UiFormat.Count(Model.TotalCount) @(Model.TotalCount == 1 ? "anomaly" : "anomalies") found
+        </h2>
+        @if (filter.HasFilters)
+        {
+            <a class="ui-btn ui-btn-outline ui-btn-sm" asp-controller="Anomalies" asp-action="Index">Clear filters</a>
+        }
+    </div>
+
+    @if (filter.HasDateRangeError)
+    {
+        <div class="ui-alert is-error" role="alert">"Detected from" must be on or before "Detected to".</div>
+    }
+    else if (Model.TotalCount == 0)
+    {
+        <p class="ui-empty">No anomalies match these filters.</p>
+    }
+    else
+    {
+        <div class="ui-table-scroll">
+        <table class="ui-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Number</th>
+                <th>Rule</th>
+                <th>Severity</th>
+                <th>Detected</th>
+                <th>Status</th>
+                <th>Last change</th>
+                <th class="ui-num">Notes</th>
+                <th><span class="ui-sr-only">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td class="ui-muted">#@item.Id</td>
+                    <td>
+                        <a class="ui-row-link" asp-action="Details" asp-route-id="@item.Id"
+                           asp-route-returnUrl="@returnUrl">@item.PhoneNumber</a>
+                    </td>
+                    <td>@item.RuleName</td>
+                    <td><span class="ui-badge @UiBadges.Css(item.Severity)">@item.Severity</span></td>
+                    <td>@UiFormat.Time(item.DetectedAtUtc)</td>
+                    <td><span class="ui-badge @UiBadges.Css(item.Status)">@UiBadges.Label(item.Status)</span></td>
+                    <td>
+                        @if (item.LastChangedAtUtc is { } changed)
+                        {
+                            @UiFormat.Time(changed)
+                        }
+                        else
+                        {
+                            <span class="ui-zero">–</span>
+                        }
+                    </td>
+                    <td class="ui-num"><span class="@(item.NoteCount == 0 ? "ui-zero" : null)">@item.NoteCount</span></td>
+                    <td class="ui-num">
+                        <a class="ui-btn ui-btn-outline ui-btn-sm" asp-action="Details" asp-route-id="@item.Id"
+                           asp-route-returnUrl="@returnUrl" aria-label="View anomaly @item.Id">View</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+
+        <div class="ui-pager">
+            <span class="ui-muted">
+                Showing @UiFormat.Count(Model.FirstItem)–@UiFormat.Count(Model.LastItem) of @UiFormat.Count(Model.TotalCount)
+            </span>
+            
+            @* Page buttons only when there is more than one page. *@
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="ui-pager-links" aria-label="Pages">
+                    @if (Model.HasPrevious)
+                    {
+                        <a class="ui-btn ui-btn-outline ui-btn-sm" rel="prev"
+                           asp-action="Index" asp-all-route-data="@filter.ToRouteValues(Model.Page - 1)">Previous</a>
+                    }
+                    else
+                    {
+                        <span class="ui-btn ui-btn-outline ui-btn-sm" aria-disabled="true">Previous</span>
+                    }
+
+                    <span class="ui-small ui-muted">Page @UiFormat.Count(Model.Page) of @UiFormat.Count(Model.TotalPages)</span>
+
+                    @if (Model.HasNext)
+                    {
+                        <a class="ui-btn ui-btn-outline ui-btn-sm" rel="next"
+                           asp-action="Index" asp-all-route-data="@filter.ToRouteValues(Model.Page + 1)">Next</a>
+                    }
+                    else
+                    {
+                        <span class="ui-btn ui-btn-outline ui-btn-sm" aria-disabled="true">Next</span>
+                    }
+                </nav>
+            }
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        const filterForm = document.getElementById("anomaly-filters");
+
+        // Dropdowns apply as soon as they change; dates wait for the "Apply dates" button.
+        filterForm?.addEventListener("change", function (event) {
+            if (event.target.tagName === "SELECT") filterForm.requestSubmit();
+        });
+
+        filterForm?.addEventListener("submit", function () {
+            // Leave empty filters out of the address (no "ruleId=&from=&to="), so links stay short.
+            for (const field of this.elements) {
+                if (field.name && !field.value) field.disabled = true;
+            }
+            // Visible feedback while the filtered list loads.
+            document.getElementById("anomaly-results")?.classList.add("is-loading");
+        });
+    </script>
+}

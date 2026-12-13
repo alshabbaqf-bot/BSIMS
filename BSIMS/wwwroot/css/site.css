@@ -301,8 +301,96 @@ main.ui-main {
 }
 .ui-count-list li:last-child { border-bottom: 0; }
 
+/* ---------- Forms (filters, workflow) ---------- */
+.ui-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ui-label { font-size: 13px; font-weight: 500; color: var(--ui-muted); }
+
+/* Forms inside cards (status change, notes). */
+.ui-form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.ui-form .ui-btn { align-self: flex-start; }
+textarea.ui-input { min-height: 88px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+.ui-hint { margin: 0; font-size: 13px; color: var(--ui-muted); }
+.ui-required { color: var(--ui-red); font-weight: 600; }
+
+/* ---------- Messages after an action ---------- */
+.ui-alert { padding: 12px 16px; border: 1px solid transparent; border-radius: var(--ui-radius-sm); font-size: 14px; }
+.ui-alert.is-success { background: var(--ui-green-bg); color: var(--ui-green); border-color: #c6e5cf; }
+.ui-alert.is-warning { background: var(--ui-amber-bg); color: var(--ui-amber); border-color: #f3dcb0; }
+.ui-alert.is-error { background: var(--ui-red-bg); color: var(--ui-red); border-color: #f6d3d3; }
+
+/* Text inputs, selects and date fields share one look; 44 px high like the buttons. */
+.ui-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+}
+
+/* Safari draws native selects at its own height; with the native look removed they match the other fields.
+   The arrow is a small inline SVG. */
+select.ui-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b6472' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+/* Filter bar: five fields in a row, buttons on their own line at the right. */
+.ui-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: end; }
+.ui-filters .ui-actions { grid-column: 1 / -1; justify-content: flex-end; }
+
+/* ---------- Paging ---------- */
+.ui-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ui-pager-links { display: flex; align-items: center; gap: 12px; }
+
+/* Results fade while a new filter result loads. */
+.ui-card.is-loading { opacity: 0.5; pointer-events: none; transition: opacity 0.15s; }
+
+/* ---------- Details pages ---------- */
+.ui-title-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+/* Short explanation box (e.g. which rule found an anomaly). */
+.ui-explain { margin: 0; padding: 12px 16px; background: var(--ui-bg); border-radius: var(--ui-radius-sm); font-size: 14px; }
+
+/* Label / value pairs (evidence). font-weight and margins reset Bootstrap's dl styles. */
+.ui-facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin: 0; font-size: 14px; }
+.ui-facts dt { color: var(--ui-muted); font-weight: 400; }
+.ui-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* Table rows used by a rule, with a small tag (Start / Trigger). */
+.ui-table tr.is-marked td { background: #fff8ec; }
+.ui-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ui-amber);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Workflow history and notes. */
+.ui-timeline, .ui-notes { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.ui-timeline li { padding: 10px 0; border-bottom: 1px solid var(--ui-border-soft); }
+.ui-timeline li:last-child { border-bottom: 0; }
+.ui-timeline-reason { margin: 6px 0 0; }
+.ui-notes { display: flex; flex-direction: column; gap: 12px; }
+.ui-notes li { border: 1px solid var(--ui-border-soft); border-radius: var(--ui-radius-sm); padding: 12px 14px; }
+/* pre-line keeps the line breaks the user typed; Razor still HTML-encodes the text. */
+.ui-notes p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 /* ---------- Narrow screens: stack the columns ---------- */
 @media (max-width: 1000px) {
   .ui-grid-split { grid-template-columns: 1fr; }
   .ui-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

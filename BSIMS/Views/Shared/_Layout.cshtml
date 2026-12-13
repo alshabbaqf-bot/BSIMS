@@ -11,6 +11,7 @@
     {
         "Dashboard" or "Detection" => "Dashboard",
         "Import" => "Upload",
+        "Anomalies" => "Anomalies",
         _ => string.Empty
     };
 
@@ -43,10 +44,11 @@
                        asp-controller="Dashboard" asp-action="Index">Dashboard</a>
                     <a class="@NavClass("Upload")" aria-current="@AriaCurrent("Upload")"
                        asp-controller="Import" asp-action="Upload">Upload</a>
+                    <a class="@NavClass("Anomalies")" aria-current="@AriaCurrent("Anomalies")"
+                       asp-controller="Anomalies" asp-action="Index">Anomalies</a>
 
                     @* Features not built yet: visible so the menu is complete, but not clickable.
-                       (for me) turn each one into a real link when its feature is done. *@
-                    <span class="ui-nav-link is-disabled" title="Available soon">Anomalies</span>
+                       (for me) add Numbers/History here in #16. *@
                     <span class="ui-nav-link is-disabled" title="Available soon">Numbers</span>
                     <span class="ui-nav-link is-disabled" title="Available soon">History</span>
                 </div>
