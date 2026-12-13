@@ -95,7 +95,7 @@ else if (Model.Number is { } number)
     <section class="ui-card" aria-labelledby="history-title">
         <div class="ui-card-head">
             <h2 id="history-title" class="ui-card-title">Status history (@UiFormat.Count(number.History.Count) changes)</h2>
-            <span class="ui-muted ui-small">Oldest first</span>
+            <span class="ui-muted ui-small">Newest first</span>
         </div>
         <partial name="_NumberHistoryTable" model="new NumberHistoryTableViewModel(number.History)" />
     </section>

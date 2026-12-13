@@ -53,15 +53,15 @@ public sealed class NumberService(AppDbContext db) : INumberService
     }
 
     /// <summary>
-    /// A number's full history in the order the rules read it (ChangedAt, then SourceAuditId).
-    /// Shared with the anomaly details page.
+    /// A number's full history, newest first (the current state at the top).
+    /// Same tie-break as the rules (SourceAuditId) so the order is always stable.
     /// </summary>
     internal static IQueryable<NumberHistoryRowViewModel> HistoryRows(AppDbContext db, long inventoryNumberId) =>
         db.StatusHistory
             .AsNoTracking()
             .Where(h => h.InventoryNumberId == inventoryNumberId)
-            .OrderBy(h => h.ChangedAt)
-            .ThenBy(h => h.SourceAuditId)
+            .OrderByDescending(h => h.ChangedAt)
+            .ThenByDescending(h => h.SourceAuditId)
             .Select(h => new NumberHistoryRowViewModel(
                 h.Id,
                 h.ChangedAt,

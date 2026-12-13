@@ -14,5 +14,5 @@ public sealed record NumberDetailsViewModel(
     IReadOnlyList<AnomalyListItemViewModel> Anomalies)
 {
     /// <summary>Newest status change: gives the current number type and customer.</summary>
-    public NumberHistoryRowViewModel? Latest => History.Count > 0 ? History[^1] : null;
+    public NumberHistoryRowViewModel? Latest => History.Count > 0 ? History[0] : null;
 }
