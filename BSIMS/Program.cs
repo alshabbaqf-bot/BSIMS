@@ -10,6 +10,7 @@ using BSIMS.Services.Identity;
 using BSIMS.Services.Import;
 using BSIMS.Services.Numbers;
 using BSIMS.Services.Rules;
+using BSIMS.Services.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,13 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
+// How often a signed-in user's security stamp is compared with the database (default 30 min).
+// A deactivated user, a role change or a password reset then ends the session within a minute.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.FromMinutes(1);
+});
+
 // Authorization (Secure by default): every endpoint requires a signed-in user unless it is
 // marked [AllowAnonymous]. Role checks are added per controller with [Authorize(Roles = ...)].
 builder.Services.AddAuthorization(options =>
@@ -89,6 +97,8 @@ builder.Services.AddScoped<IAnomalyService, AnomalyService>();
 builder.Services.AddScoped<INumberService, NumberService>();
 
 builder.Services.AddScoped<IRuleService, RuleService>();
+
+builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
 

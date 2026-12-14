@@ -28,4 +28,13 @@ public static class AuditActions
     
     /// <summary>An admin changed a detection rule (severity, settings or active).</summary>
     public const string UpdateRule = "UpdateRule";
+    
+    /// <summary>An admin created a user account.</summary>
+    public const string CreateUser = "CreateUser";
+
+    /// <summary>An admin changed a user's name, role or active status.</summary>
+    public const string UpdateUser = "UpdateUser";
+
+    /// <summary>An admin set a new temporary password for a user (the password is not logged).</summary>
+    public const string ResetPassword = "ResetPassword";
 }
