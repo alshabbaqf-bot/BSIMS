@@ -458,8 +458,6 @@ textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-s
 /* Narrow card used on its own (no other cards on the page). */
 .ui-panel { width: 100%; max-width: 420px; padding: 36px 32px; gap: 24px; box-sizing: border-box; }
 .ui-panel p { margin: 0; } /* resets Bootstrap's p margin while it is still loaded */
-.ui-panel-brand { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
-.ui-panel-sub { margin-top: 4px !important; font-size: 14px; color: var(--ui-muted); }
 .ui-panel-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; }
 
 /* Message variant: centred text, wider, tighter spacing. */
@@ -478,3 +476,100 @@ textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-s
 .ui-field-error { font-size: 13px; color: var(--ui-red); }
 .ui-field-error.field-validation-valid { display: none; }
 .ui-input.input-validation-error { border-color: var(--ui-red); }
+
+/* ---------- Sign-in page: full-screen split card ---------- */
+/* The card fills the space between the screen edges and the footer (up to 1600 px wide).
+   The form stays narrow and centred, because very wide fields are harder to read and fill in.
+   Sizes use clamp(minimum, preferred, maximum), so they follow the screen width. */
+.ui-login-page { flex: 1 1 auto; display: flex; }
+
+.ui-login {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 14px;
+  box-sizing: border-box;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: 24px;
+  box-shadow: 0 20px 48px rgba(26, 29, 35, 0.08);
+}
+.ui-login p { margin: 0; }
+
+/* Left: light blue panel inside the card, content centred vertically. */
+.ui-login-info {
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--ui-accent-soft) 0%, #dbe6f6 100%);
+  padding: clamp(28px, 3vw, 56px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 48px;
+}
+
+.ui-login-brand { display: flex; align-items: center; gap: 12px; font-size: clamp(20px, 1.4vw, 26px); font-weight: 700; letter-spacing: 0.02em; }
+.ui-logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: clamp(40px, 2.8vw, 52px);
+  height: clamp(40px, 2.8vw, 52px);
+  border-radius: 12px;
+  background: var(--ui-accent);
+  color: #fff;
+}
+.ui-logo-mark svg { width: 55%; height: 55%; }
+
+/* max-width in ch keeps the name and text at a comfortable line length. */
+.ui-login-name { font-size: clamp(26px, 2.5vw, 48px); font-weight: 700; line-height: 1.2; max-width: 16ch; }
+.ui-login .ui-login-lead { margin-top: 12px; font-size: clamp(14px, 1vw, 18px); color: var(--ui-muted); max-width: 44ch; }
+
+/* Numbered steps; the numbers come from a CSS counter, sized in em so they follow the text. */
+.ui-steps {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: clamp(14px, 1vw, 18px);
+  counter-reset: step;
+}
+.ui-steps li { display: flex; align-items: center; gap: 12px; counter-increment: step; }
+.ui-steps li::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  border: 1px solid #c9d8ef;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+/* Right: the form, narrow and centred in its half. */
+.ui-login-form { display: flex; align-items: center; justify-content: center; padding: clamp(24px, 3vw, 56px); }
+.ui-login-box { width: 100%; max-width: clamp(340px, 24vw, 420px); display: flex; flex-direction: column; gap: 28px; }
+.ui-login-box .ui-panel-title { font-size: clamp(28px, 2.1vw, 40px); }
+.ui-login-box .ui-input,
+.ui-login-box .ui-btn { min-height: 50px; border-radius: 10px; }
+.ui-login-box .ui-input { font-size: 15px; }
+
+/* Hint with a small icon in front. */
+.ui-hint-icon { display: flex; align-items: flex-start; gap: 8px; }
+.ui-hint-icon svg { flex: none; margin-top: 2px; }
+
+/* Narrow screens: panel above the form. */
+@media (max-width: 860px) {
+  .ui-login { grid-template-columns: 1fr; }
+  .ui-login-info { gap: 28px; }
+}
