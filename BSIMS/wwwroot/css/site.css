@@ -398,3 +398,22 @@ select.ui-input {
   .ui-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- Rule management ---------- */
+/* Monospace for rule codes and JSON so keys and brackets line up. */
+.ui-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--ui-muted); }
+textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; min-height: 220px; }
+.ui-json-view {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--ui-bg);
+  border-radius: var(--ui-radius-sm);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ui-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.ui-check input { width: 18px; height: 18px; }
+.ui-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 700px) { .ui-row-2 { grid-template-columns: 1fr; } }
