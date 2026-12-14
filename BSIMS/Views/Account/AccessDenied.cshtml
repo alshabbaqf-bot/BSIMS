@@ -2,11 +2,17 @@
     ViewData["Title"] = "Access denied";
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-12 col-md-8 col-lg-6 text-center">
-        <h1 class="h3 mb-3">Access denied</h1>
-        <p class="text-muted">Your role does not have permission to open this page.
-            If you need access, contact the system administrator.</p>
-        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-primary">Back to home</a>
-    </div>
+@* Only the Admin pages (Rules, Users) are limited by role, so the text names administrators. *@
+<div class="ui-center">
+    <section class="ui-card ui-panel is-message">
+        <span class="ui-icon-circle is-red" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+        </span>
+        <h1 class="ui-panel-title">You don't have access to this page</h1>
+        <p class="ui-muted">This page is for administrators. If you need access, ask an administrator to change your role.</p>
+        <a asp-controller="Dashboard" asp-action="Index" class="ui-btn ui-btn-primary">Back to the dashboard</a>
+    </section>
 </div>

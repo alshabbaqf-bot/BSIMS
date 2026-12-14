@@ -7,39 +7,43 @@
     var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-12 col-sm-8 col-md-6 col-lg-4">
-        <div class="card shadow-sm">
-            <div class="card-body p-4">
-                <h1 class="h4 text-center mb-1">BSIMS</h1>
-                <p class="text-muted text-center mb-4">Service Inventory Monitoring System</p>
-
-                @if (formError is not null)
-                {
-                    <div class="alert alert-danger" role="alert">@formError</div>
-                }
-
-                @* The form tag helper adds the anti-forgery token automatically. *@
-                <form asp-controller="Account" asp-action="Login" method="post">
-                    <input type="hidden" asp-for="ReturnUrl" />
-
-                    <div class="mb-3">
-                        <label asp-for="UserName" class="form-label"></label>
-                        <input asp-for="UserName" class="form-control" autocomplete="username" autofocus />
-                        <span asp-validation-for="UserName" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-4">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
-                        <span asp-validation-for="Password" class="text-danger small"></span>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary w-100">Sign in</button>
-                </form>
-            </div>
+@* No navigation bar here: the layout only shows it to signed-in users. *@
+<div class="ui-center">
+    <section class="ui-card ui-panel" aria-labelledby="login-title">
+        <div>
+            <p class="ui-panel-brand">BSIMS</p>
+            <p class="ui-panel-sub">Service Inventory Monitoring System</p>
         </div>
-    </div>
+
+        <h1 id="login-title" class="ui-panel-title">Sign in</h1>
+
+        @if (formError is not null)
+        {
+            <div class="ui-alert is-error" role="alert">@formError</div>
+        }
+
+        @* The form tag helper adds the anti-forgery token automatically. *@
+        <form asp-controller="Account" asp-action="Login" method="post" class="ui-form">
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <div class="ui-field">
+                <label asp-for="UserName" class="ui-label"></label>
+                <input asp-for="UserName" class="ui-input" autocomplete="username" autofocus />
+                <span asp-validation-for="UserName" class="ui-field-error"></span>
+            </div>
+
+            <div class="ui-field">
+                <label asp-for="Password" class="ui-label"></label>
+                <input asp-for="Password" class="ui-input" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="ui-field-error"></span>
+            </div>
+
+            <button type="submit" class="ui-btn ui-btn-primary ui-btn-block">Sign in</button>
+        </form>
+
+        @* Matches the lockout settings in Program.cs (5 attempts, 15 minutes). *@
+        <p class="ui-hint">Accounts are created by the administrator. After 5 failed attempts the account is locked for 15 minutes.</p>
+    </section>
 </div>
 
 @section Scripts {

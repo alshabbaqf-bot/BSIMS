@@ -449,3 +449,32 @@ textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-s
 .ui-dialog-subtitle { margin: 0; font-size: 16px; font-weight: 600; }
 /* Inactive users: grey text, so active accounts stand out. */
 .ui-row-off td { color: var(--ui-muted); }
+
+/* ---------- Centred pages: sign-in, access denied, errors ---------- */
+/* Fills the space between header and footer and centres one card in it.
+   main.ui-main is a flex column, so flex-grow takes the free height. */
+.ui-center { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 16px 0; }
+
+/* Narrow card used on its own (no other cards on the page). */
+.ui-panel { width: 100%; max-width: 420px; padding: 36px 32px; gap: 24px; box-sizing: border-box; }
+.ui-panel p { margin: 0; } /* resets Bootstrap's p margin while it is still loaded */
+.ui-panel-brand { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
+.ui-panel-sub { margin-top: 4px !important; font-size: 14px; color: var(--ui-muted); }
+.ui-panel-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; }
+
+/* Message variant: centred text, wider, tighter spacing. */
+.ui-panel.is-message { max-width: 480px; gap: 16px; text-align: center; align-items: center; }
+
+/* Round icon above a message title. */
+.ui-icon-circle { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; }
+.ui-icon-circle.is-red { background: var(--ui-red-bg); color: var(--ui-red); }
+.ui-icon-circle.is-grey { background: var(--ui-grey-bg); color: var(--ui-muted); }
+
+/* Full-width button inside a form (.ui-form .ui-btn is left-aligned by default). */
+.ui-form .ui-btn-block { align-self: stretch; width: 100%; }
+
+/* Field-level validation messages (client and server side).
+   field-validation-valid = no error yet, so the empty span takes no space. */
+.ui-field-error { font-size: 13px; color: var(--ui-red); }
+.ui-field-error.field-validation-valid { display: none; }
+.ui-input.input-validation-error { border-color: var(--ui-red); }
