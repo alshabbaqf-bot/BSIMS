@@ -14,6 +14,7 @@
         "Anomalies" => "Anomalies",
         "Numbers" => "Numbers",
         "Rules" => "Rules",
+        "Users" => "Users",
         _ => string.Empty
     };
 
@@ -50,11 +51,14 @@
                        asp-controller="Anomalies" asp-action="Index">Anomalies</a>
                     <a class="@NavClass("Numbers")" aria-current="@AriaCurrent("Numbers")"
                        asp-controller="Numbers" asp-action="Index">Numbers</a>
+                    
                     @* Hiding the link is only for clarity; the [Authorize(Roles)] on the controller is the real protection. *@
                     @if (User.IsInRole(RoleNames.Admin))
                     {
                         <a class="@NavClass("Rules")" aria-current="@AriaCurrent("Rules")"
                            asp-controller="Rules" asp-action="Index">Rules</a>
+                        <a class="@NavClass("Users")" aria-current="@AriaCurrent("Users")"
+                           asp-controller="Users" asp-action="Index">Users</a>
                     }
                 </div>
 

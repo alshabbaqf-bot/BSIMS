@@ -1,4 +1,5 @@
 using BSIMS.Models.Anomalies;
+using BSIMS.Models.Identity;
 using BSIMS.Models.Import;
 using BSIMS.Models.Rules.Enums;
 
@@ -49,4 +50,11 @@ public static class UiBadges
     /// <summary>Short text for an import status, sized for a badge.</summary>
     public static string Label(ImportStatus status) =>
         status == ImportStatus.CompletedWithErrors ? "With errors" : status.ToString();
+    
+    
+    /// <summary>Admin = blue, BSS User = gray.</summary>
+    public static string RoleCss(string role) => role == RoleNames.Admin ? "ui-badge-blue" : "ui-badge-grey";
+
+    /// <summary>Readable role name ("BSS User" instead of the stored "BSSUser").</summary>
+    public static string RoleLabel(string role) => role == RoleNames.BssUser ? "BSS User" : role;
 }

@@ -417,3 +417,35 @@ textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-s
 .ui-check input { width: 18px; height: 18px; }
 .ui-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 700px) { .ui-row-2 { grid-template-columns: 1fr; } }
+
+/* ---------- User management: popups ---------- */
+/* The browser's <dialog>; only styled when open so a closed popup stays hidden. */
+.ui-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 20px 48px rgba(26, 29, 35, 0.18);
+}
+.ui-dialog[open] { display: flex; flex-direction: column; gap: 16px; }
+.ui-dialog::backdrop { background: rgba(26, 29, 35, 0.45); }
+.ui-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ui-dialog-close {
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ui-dialog-close:hover { background: var(--ui-bg); color: var(--ui-text); }
+.ui-dialog-divider { margin: 4px 0; border: 0; border-top: 1px solid var(--ui-border); opacity: 1; }
+.ui-dialog-subtitle { margin: 0; font-size: 16px; font-weight: 600; }
+/* Inactive users: grey text, so active accounts stand out. */
+.ui-row-off td { color: var(--ui-muted); }

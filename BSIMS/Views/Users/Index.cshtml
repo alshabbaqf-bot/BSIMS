@@ -1,0 +1,263 @@
+@using BSIMS.Services.Users
+@model UsersPageViewModel
+@{
+    ViewData["Title"] = "Users";
+    
+    string? OpenOnLoad(string dialogId) => Model.OpenDialogId == dialogId ? "true" : null;
+    string? ErrorFor(string dialogId) => Model.OpenDialogId == dialogId ? Model.DialogError : null;
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Administration</p>
+        <h1 class="ui-page-title">Users</h1>
+    </div>
+    <div class="ui-actions">
+        <button type="button" class="ui-btn ui-btn-primary" data-open-dialog="@UsersPageViewModel.CreateDialogId">Add user</button>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="ui-alert is-success" role="status">@success</div>
+}
+@if (TempData["Warning"] is string warning)
+{
+    <div class="ui-alert is-warning" role="alert">@warning</div>
+}
+
+<section class="ui-card" aria-labelledby="users-title">
+    <div class="ui-card-head">
+        <h2 id="users-title" class="ui-card-title">@Model.Users.Count users</h2>
+        <span class="ui-muted ui-small">Inactive users cannot sign in. Accounts are never deleted, so their actions stay in the audit log.</span>
+    </div>
+
+    <div class="ui-table-scroll">
+        <table class="ui-table">
+            <thead>
+            <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Last sign-in</th>
+                <th>Created</th>
+                <th><span class="ui-sr-only">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var user in Model.Users)
+            {
+                <tr class="@(user.IsActive ? null : "ui-row-off")">
+                    <td>
+                        <span class="ui-row-link">@user.FullName</span><br />
+                        <span class="ui-muted ui-small">@user.UserName</span>
+                        @if (user.IsCurrentUser)
+                        {
+                            <span class="ui-muted ui-small">· you</span>
+                        }
+                    </td>
+                    <td><span class="ui-badge @UiBadges.RoleCss(user.Role)">@UiBadges.RoleLabel(user.Role)</span></td>
+                    <td>
+                        @if (!user.IsActive)
+                        {
+                            <span class="ui-badge ui-badge-grey">Inactive</span>
+                        }
+                        else if (user.IsLockedOut)
+                        {
+                            <span class="ui-badge ui-badge-amber">Locked</span>
+                        }
+                        else
+                        {
+                            <span class="ui-badge ui-badge-green">Active</span>
+                        }
+                    </td>
+                    <td>@(user.LastLoginAt is { } lastLogin ? UiFormat.Time(lastLogin) : "Never")</td>
+                    <td>@UiFormat.Time(user.CreatedAt)</td>
+                    <td>
+                        <button type="button" class="ui-btn ui-btn-outline ui-btn-sm"
+                                data-open-dialog="@UsersPageViewModel.EditDialogId(user.Id)">Edit</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@* ---------- Popup: add user ---------- *@
+<dialog class="ui-dialog" id="@UsersPageViewModel.CreateDialogId" aria-labelledby="create-title"
+        data-open-on-load="@OpenOnLoad(UsersPageViewModel.CreateDialogId)">
+    <div class="ui-dialog-head">
+        <h2 id="create-title" class="ui-card-title">Add user</h2>
+        <button type="button" class="ui-dialog-close" data-close-dialog aria-label="Close">×</button>
+    </div>
+
+    @if (ErrorFor(UsersPageViewModel.CreateDialogId) is { } createError)
+    {
+        <div class="ui-alert is-error" role="alert">The account was not created: @createError</div>
+    }
+
+    <form class="ui-form" method="post" asp-action="Create">
+        <div class="ui-row-2">
+            <div class="ui-field">
+                <label class="ui-label" for="c-fullname">Full name <span class="ui-required">*</span></label>
+                <input class="ui-input" type="text" id="c-fullname" name="FullName" required
+                       maxlength="@UserService.MaxFullNameLength" value="@Model.CreateInput.FullName" />
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="c-username">User name <span class="ui-required">*</span></label>
+                <input class="ui-input" type="text" id="c-username" name="UserName" required autocomplete="off"
+                       maxlength="@UserService.MaxUserNameLength" value="@Model.CreateInput.UserName" />
+                <p class="ui-hint">Used to sign in. Letters, digits and . - _ @@ +; cannot be changed later.</p>
+            </div>
+        </div>
+
+        <div class="ui-field">
+            <label class="ui-label" for="c-role">Role <span class="ui-required">*</span></label>
+            <select class="ui-input" id="c-role" name="Role">
+                <option value="@RoleNames.BssUser" selected="@(Model.CreateInput.Role != RoleNames.Admin)">BSS User – upload, detection, anomalies, numbers</option>
+                <option value="@RoleNames.Admin" selected="@(Model.CreateInput.Role == RoleNames.Admin)">Admin – everything, plus rules and users</option>
+            </select>
+        </div>
+
+        <div class="ui-row-2">
+            <div class="ui-field">
+                <label class="ui-label" for="c-password">Temporary password <span class="ui-required">*</span></label>
+                <input class="ui-input" type="password" id="c-password" name="Password" required autocomplete="new-password" />
+                <p class="ui-hint">At least 8 characters with upper case, lower case, a digit and a symbol.</p>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="c-confirm">Confirm password <span class="ui-required">*</span></label>
+                <input class="ui-input" type="password" id="c-confirm" name="ConfirmPassword" required autocomplete="new-password" />
+            </div>
+        </div>
+
+        <div class="ui-actions">
+            <button type="submit" class="ui-btn ui-btn-primary">Create user</button>
+            <button type="button" class="ui-btn ui-btn-outline" data-close-dialog>Cancel</button>
+        </div>
+    </form>
+</dialog>
+
+@* ---------- Popups: edit user (one per row, filled by the server) ---------- *@
+@for (var i = 0; i < Model.Users.Count; i++)
+{
+    var user = Model.Users[i];
+    var dialogId = UsersPageViewModel.EditDialogId(user.Id);
+
+    // After a refused save, show what the admin typed; otherwise the saved values.
+    var posted = Model.EditedUserId == user.Id ? Model.EditInput : null;
+    var fullName = posted?.FullName ?? user.FullName;
+    var role = posted?.Role ?? user.Role;
+    var isActive = posted?.IsActive ?? user.IsActive;
+
+    <dialog class="ui-dialog" id="@dialogId" aria-labelledby="e@(i)-title" data-open-on-load="@OpenOnLoad(dialogId)">
+        <div class="ui-dialog-head">
+            <div>
+                <h2 id="e@(i)-title" class="ui-card-title">Edit @user.FullName</h2>
+                <p class="ui-hint">
+                    @user.UserName · created @UiFormat.Time(user.CreatedAt) by @user.CreatedBy ·
+                    last sign-in @(user.LastLoginAt is { } lastLogin ? UiFormat.Time(lastLogin) : "never")
+                </p>
+            </div>
+            <button type="button" class="ui-dialog-close" data-close-dialog aria-label="Close">×</button>
+        </div>
+
+        @if (ErrorFor(dialogId) is { } editError)
+        {
+            <div class="ui-alert is-error" role="alert">Not saved: @editError</div>
+        }
+
+        <form class="ui-form" method="post" asp-action="Edit" asp-route-id="@user.Id">
+            <div class="ui-field">
+                <label class="ui-label" for="e@(i)-fullname">Full name <span class="ui-required">*</span></label>
+                <input class="ui-input" type="text" id="e@(i)-fullname" name="FullName" required
+                       maxlength="@UserService.MaxFullNameLength" value="@fullName" />
+            </div>
+
+            @if (user.IsCurrentUser)
+            {
+                @* Own account: role and status are fixed (the server refuses the change too). *@
+                <input type="hidden" name="Role" value="@role" />
+                <input type="hidden" name="IsActive" value="true" />
+                <p class="ui-hint">You cannot change your own role or deactivate your own account.</p>
+            }
+            else
+            {
+                <div class="ui-row-2">
+                    <div class="ui-field">
+                        <label class="ui-label" for="e@(i)-role">Role</label>
+                        <select class="ui-input" id="e@(i)-role" name="Role">
+                            <option value="@RoleNames.BssUser" selected="@(role == RoleNames.BssUser)">BSS User</option>
+                            <option value="@RoleNames.Admin" selected="@(role == RoleNames.Admin)">Admin</option>
+                        </select>
+                    </div>
+                    <div class="ui-field">
+                        <span class="ui-label">Status</span>
+                        <label class="ui-check">
+                            <input type="checkbox" name="IsActive" value="true" checked="@isActive" />
+                            Active (can sign in)
+                        </label>
+                        @* An unticked box sends nothing, so this hidden field sends "false" instead. *@
+                        <input type="hidden" name="IsActive" value="false" />
+                    </div>
+                </div>
+                <p class="ui-hint">A role or status change signs the user out within a minute.</p>
+            }
+
+            <div class="ui-actions">
+                <button type="submit" class="ui-btn ui-btn-primary">Save changes</button>
+                <button type="button" class="ui-btn ui-btn-outline" data-close-dialog>Cancel</button>
+            </div>
+        </form>
+
+        <hr class="ui-dialog-divider" />
+
+        <h3 class="ui-dialog-subtitle">Reset password</h3>
+        <form class="ui-form" method="post" asp-action="ResetPassword" asp-route-id="@user.Id">
+            <div class="ui-row-2">
+                <div class="ui-field">
+                    <label class="ui-label" for="e@(i)-password">New temporary password <span class="ui-required">*</span></label>
+                    <input class="ui-input" type="password" id="e@(i)-password" name="NewPassword" required autocomplete="new-password" />
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="e@(i)-confirm">Confirm password <span class="ui-required">*</span></label>
+                    <input class="ui-input" type="password" id="e@(i)-confirm" name="ConfirmPassword" required autocomplete="new-password" />
+                </div>
+            </div>
+            <p class="ui-hint">Also unlocks the account. The user's open sessions end.</p>
+            <div class="ui-actions">
+                <button type="submit" class="ui-btn ui-btn-outline">Reset password</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        // Popups use the browser's own <dialog>: showModal() dims the page, keeps the keyboard
+        // inside the popup and closes with Esc.
+        document.querySelectorAll("[data-open-dialog]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                document.getElementById(button.dataset.openDialog)?.showModal();
+            });
+        });
+
+        document.querySelectorAll("[data-close-dialog]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                button.closest("dialog").close();
+            });
+        });
+
+        // After a refused save the server marks the popup to open again with its error.
+        // Razor always writes data- attributes (empty when null), so match the value, not just the name.
+        document.querySelector("dialog[data-open-on-load='true']")?.showModal();
+        
+        // No double saves: the button is disabled while the form is being sent.
+        document.querySelectorAll("dialog form").forEach(function (form) {
+            form.addEventListener("submit", function () {
+                form.querySelector("button[type=submit]").disabled = true;
+            });
+        });
+    </script>
+}
