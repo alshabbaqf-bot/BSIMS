@@ -9,6 +9,7 @@ using BSIMS.Services.Detection.Evaluators;
 using BSIMS.Services.Identity;
 using BSIMS.Services.Import;
 using BSIMS.Services.Numbers;
+using BSIMS.Services.Rules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -86,6 +87,8 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IAnomalyService, AnomalyService>();
 
 builder.Services.AddScoped<INumberService, NumberService>();
+
+builder.Services.AddScoped<IRuleService, RuleService>();
 
 var app = builder.Build();
 
