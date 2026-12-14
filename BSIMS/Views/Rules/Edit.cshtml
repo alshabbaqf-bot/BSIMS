@@ -1,0 +1,120 @@
+@using BSIMS.Services.Rules
+@model RuleEditViewModel
+@{
+    ViewData["Title"] = $"Edit rule {Model.RuleCode}";
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Rule @Model.RuleCode · current version @Model.VersionNumber</p>
+        <h1 class="ui-page-title ui-title-badges">
+            @Model.Name
+            <span class="ui-badge @UiBadges.Css(Model.Severity)">@Model.Severity</span>
+            <span class="ui-badge @(Model.IsActive ? "ui-badge-green" : "ui-badge-grey")">@(Model.IsActive ? "Active" : "Inactive")</span>
+        </h1>
+    </div>
+    <div class="ui-actions">
+        <a class="ui-btn ui-btn-outline" asp-action="Index">Back</a>
+    </div>
+</div>
+
+@if (TempData["Warning"] is string warning)
+{
+    <div class="ui-alert is-warning" role="alert">@warning</div>
+}
+@if (ViewData["Error"] is string error)
+{
+    <div class="ui-alert is-error" role="alert">The change was not saved: @error</div>
+}
+
+<div class="ui-grid-split">
+    @* ---------- Left: edit form ---------- *@
+    <div class="ui-stack">
+        <section class="ui-card" aria-labelledby="edit-title">
+            <h2 id="edit-title" class="ui-card-title">Edit rule</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="ui-explain">@Model.Description</p>
+            }
+
+            <form class="ui-form" method="post" asp-action="Edit" asp-route-id="@Model.Id">
+                @* The version this form was built from; the server refuses the save if a newer one exists. *@
+                <input type="hidden" name="SeenVersionNumber" value="@Model.Input.SeenVersionNumber" />
+
+                <div class="ui-row-2">
+                    <div class="ui-field">
+                        <label class="ui-label" for="severity">Severity</label>
+                        <select class="ui-input" id="severity" name="Severity">
+                            @foreach (var severity in Enum.GetValues<Severity>())
+                            {
+                                <option value="@severity" selected="@(severity == Model.Input.Severity)">@severity</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="ui-field">
+                        <span class="ui-label">Status</span>
+                        <label class="ui-check">
+                            <input type="checkbox" name="IsActive" value="true" checked="@Model.Input.IsActive" />
+                            Active (used by detection)
+                        </label>
+                        @* An unticked box sends nothing, so this hidden field sends "false" instead. *@
+                        <input type="hidden" name="IsActive" value="false" />
+                    </div>
+                </div>
+
+                <div class="ui-field">
+                    <label class="ui-label" for="settings">Settings (JSON) <span class="ui-required">*</span></label>
+                    <textarea class="ui-input ui-json" id="settings" name="SettingsJson" rows="12"
+                              spellcheck="false" required>@Model.Input.SettingsJson</textarea>
+                    <p class="ui-hint">@Model.SettingsHint</p>
+                    <p class="ui-hint">Checked with the same code the detection engine uses before it is saved.</p>
+                </div>
+
+                <div class="ui-field">
+                    <label class="ui-label" for="reason">Reason for the change <span class="ui-required">*</span></label>
+                    <input class="ui-input" type="text" id="reason" name="Reason" required
+                           maxlength="@RuleService.MaxReasonLength" value="@Model.Input.Reason" />
+                    <p class="ui-hint">Shown in the version history and the audit log (max @RuleService.MaxReasonLength characters).</p>
+                </div>
+
+                <div class="ui-actions">
+                    <button type="submit" class="ui-btn ui-btn-primary">Save changes</button>
+                    <a class="ui-btn ui-btn-outline" asp-action="Index">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    @* ---------- Right: version history ---------- *@
+    <div class="ui-stack">
+        <section class="ui-card" aria-labelledby="versions-title">
+            <h2 id="versions-title" class="ui-card-title">Version history</h2>
+            <ul class="ui-timeline">
+                @foreach (var version in Model.Versions)
+                {
+                    <li>
+                        <strong>Version @version.VersionNumber</strong>
+                        <span class="ui-badge @UiBadges.Css(version.Severity)">@version.Severity</span>
+                        <span class="ui-muted ui-small">· @version.CreatedBy · @UiFormat.Time(version.CreatedAt)</span>
+                        @if (!string.IsNullOrWhiteSpace(version.ChangeReason))
+                        {
+                            <p class="ui-timeline-reason">@version.ChangeReason</p>
+                        }
+                        <pre class="ui-json-view">@version.SettingsJson</pre>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // No double saves: the button is disabled while the form is being sent.
+        document.querySelectorAll("form.ui-form").forEach(function (form) {
+            form.addEventListener("submit", function () {
+                form.querySelector("button[type=submit]").disabled = true;
+            });
+        });
+    </script>
+}

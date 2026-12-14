@@ -1,0 +1,81 @@
+@model IReadOnlyList<RuleListItemViewModel>
+@{
+    ViewData["Title"] = "Detection rules";
+}
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Administration</p>
+        <h1 class="ui-page-title">Detection rules</h1>
+    </div>
+    <div class="ui-actions">
+        @* Same action as on the dashboard: runs detection and opens the run result.
+           Safe to repeat: problems already found are not reported twice. *@
+        <form asp-controller="Detection" asp-action="Run" method="post" id="run-detection-form">
+            <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
+        </form>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="ui-alert is-success" role="status">@success</div>
+}
+
+<section class="ui-card" aria-labelledby="rules-title">
+    <div class="ui-card-head">
+        <h2 id="rules-title" class="ui-card-title">@Model.Count rules</h2>
+        <span class="ui-muted ui-small">Changes are saved as new versions. Past anomalies keep their version.</span>
+    </div>
+
+    <div class="ui-table-scroll">
+        <table class="ui-table">
+            <thead>
+            <tr>
+                <th>Rule</th>
+                <th>Severity</th>
+                <th>Active</th>
+                <th>Version</th>
+                <th>Last change</th>
+                <th class="ui-num">Open anomalies</th>
+                <th><span class="ui-sr-only">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var rule in Model)
+            {
+                <tr>
+                    <td>
+                        <a class="ui-row-link" asp-action="Edit" asp-route-id="@rule.Id">@rule.Name</a><br />
+                        <span class="ui-code">@rule.RuleCode</span>
+                    </td>
+                    <td><span class="ui-badge @UiBadges.Css(rule.Severity)">@rule.Severity</span></td>
+                    <td>
+                        <span class="ui-badge @(rule.IsActive ? "ui-badge-green" : "ui-badge-grey")">
+                            @(rule.IsActive ? "Active" : "Inactive")
+                        </span>
+                    </td>
+                    <td>v@(rule.VersionNumber)</td>
+                    <td>
+                        @UiFormat.Time(rule.LastChangedAt)<br />
+                        <span class="ui-muted ui-small">@rule.LastChangedBy</span>
+                    </td>
+                    <td class="ui-num">@UiFormat.Count(rule.OpenAnomalies)</td>
+                    <td><a class="ui-btn ui-btn-outline ui-btn-sm" asp-action="Edit" asp-route-id="@rule.Id">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        // Feedback while the run is working; also stops a second click from starting another run.
+        document.getElementById("run-detection-form")?.addEventListener("submit", function () {
+            const button = this.querySelector("button");
+            button.disabled = true;
+            button.textContent = "Running detection…";
+        });
+    </script>
+}
