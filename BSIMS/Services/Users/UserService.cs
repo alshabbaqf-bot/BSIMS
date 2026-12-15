@@ -52,7 +52,7 @@ public sealed class UserService(
 
         var now = DateTimeOffset.UtcNow;
 
-        // (for me) Sorted in memory: the list is small and this keeps the query simple.
+        // Sorted in memory: the list is small and this keeps the query simple.
         return users
             .OrderByDescending(u => u.IsActive)
             .ThenBy(u => u.FullName)

@@ -7,39 +7,73 @@
     var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-12 col-sm-8 col-md-6 col-lg-4">
-        <div class="card shadow-sm">
-            <div class="card-body p-4">
-                <h1 class="h4 text-center mb-1">BSIMS</h1>
-                <p class="text-muted text-center mb-4">Service Inventory Monitoring System</p>
+@* No navigation bar here: the layout only shows it to signed-in users. *@
+<div class="ui-login-page">
+    <section class="ui-login" aria-labelledby="login-title">
+
+        @* Left: short introduction for first-time users. Stacks above the form on small screens. *@
+        <div class="ui-login-info">
+            <p class="ui-login-brand">
+                <span class="ui-logo-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h4l3-8 4 16 3-8h4"></path>
+                    </svg>
+                </span>
+                BSIMS
+            </p>
+
+            <div>
+                <p class="ui-login-name">Batelco Service Inventory Monitoring System</p>
+                <p class="ui-login-lead">Finds wrong number status changes automatically, so the team can review them.</p>
+
+                <ol class="ui-steps">
+                    <li>Upload number status history</li>
+                    <li>Detect anomalies with business rules</li>
+                    <li>Investigate, add notes and mark as resolved</li>
+                </ol>
+            </div>
+        </div>
+
+        @* Right: the sign-in form. *@
+        <div class="ui-login-form">
+            <div class="ui-login-box">
+                <h1 id="login-title" class="ui-panel-title">Sign in</h1>
 
                 @if (formError is not null)
                 {
-                    <div class="alert alert-danger" role="alert">@formError</div>
+                    <div class="ui-alert is-error" role="alert">@formError</div>
                 }
 
                 @* The form tag helper adds the anti-forgery token automatically. *@
-                <form asp-controller="Account" asp-action="Login" method="post">
+                <form asp-controller="Account" asp-action="Login" method="post" class="ui-form">
                     <input type="hidden" asp-for="ReturnUrl" />
 
-                    <div class="mb-3">
-                        <label asp-for="UserName" class="form-label"></label>
-                        <input asp-for="UserName" class="form-control" autocomplete="username" autofocus />
-                        <span asp-validation-for="UserName" class="text-danger small"></span>
+                    <div class="ui-field">
+                        <label asp-for="UserName" class="ui-label"></label>
+                        <input asp-for="UserName" class="ui-input" autocomplete="username" autofocus />
+                        <span asp-validation-for="UserName" class="ui-field-error"></span>
                     </div>
 
-                    <div class="mb-4">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
-                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    <div class="ui-field">
+                        <label asp-for="Password" class="ui-label"></label>
+                        <input asp-for="Password" class="ui-input" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="ui-field-error"></span>
                     </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+                    <button type="submit" class="ui-btn ui-btn-primary ui-btn-block">Sign in</button>
                 </form>
+
+                @* Matches the lockout settings in Program.cs (5 attempts, 15 minutes). *@
+                <p class="ui-hint ui-hint-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                    </svg>
+                    After 5 failed attempts the account is locked for 15 minutes.
+                </p>
             </div>
         </div>
-    </div>
+    </section>
 </div>
 
 @section Scripts {

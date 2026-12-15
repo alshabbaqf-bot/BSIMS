@@ -22,5 +22,5 @@ public sealed record AnomalyCandidate(
     long? TriggerHistoryId,
     object Evidence);
 
-// (for me) No InventoryNumberId / RuleVersionId here: the engine already knows them
+// No InventoryNumberId / RuleVersionId here: the engine already knows them
 // (it called the evaluator), so returning them again could only create mismatches.

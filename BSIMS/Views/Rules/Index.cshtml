@@ -12,6 +12,7 @@
         @* Same action as on the dashboard: runs detection and opens the run result.
            Safe to repeat: problems already found are not reported twice. *@
         <form asp-controller="Detection" asp-action="Run" method="post" id="run-detection-form">
+            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
             <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
         </form>
     </div>

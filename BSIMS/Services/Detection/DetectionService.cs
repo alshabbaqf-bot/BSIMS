@@ -223,7 +223,7 @@ public sealed class DetectionService(
         {
             var activeVersion = versionsOfOneRule.MaxBy(version => version.VersionNumber)!;
 
-            // (for me) Rule types without an evaluator yet are skipped; they are added in later steps.
+            // Rule types without a registered evaluator are skipped.
             if (!evaluatorsByRuleType.TryGetValue(activeVersion.RuleType, out IRuleEvaluator? evaluator))
             {
                 continue;

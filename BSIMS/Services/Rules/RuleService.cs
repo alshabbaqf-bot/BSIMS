@@ -48,7 +48,7 @@ public sealed class RuleService(
             })
             .ToListAsync();
 
-        // (for me) "Last change" = when the current version was saved; switching Active only is in the audit log.
+        // "Last change" = when the current version was saved; switching Active only is in the audit log.
         return rules
             .Select(r => new RuleListItemViewModel(
                 r.Id, r.RuleCode, r.Name, r.Current.Severity, r.IsActive, r.Current.VersionNumber,

@@ -1,4 +1,5 @@
 using BSIMS.Models.Anomalies;
+using BSIMS.Models.Rules.Enums;
 
 namespace BSIMS.ViewModels.Detection;
 
@@ -7,5 +8,6 @@ public sealed record RunAnomalyViewModel(
     long Id,
     string PhoneNumber,
     string RuleName,
+    Severity Severity,
     DateTime DetectedAt,
     AnomalyWorkflowStatus WorkflowStatus);

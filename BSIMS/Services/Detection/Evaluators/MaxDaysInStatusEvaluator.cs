@@ -77,8 +77,8 @@ public sealed class MaxDaysInStatusEvaluator : IRuleEvaluator
                 continue;
             }
 
-            // (for me) Start and trigger are both the row that entered the status, so the deduplication key
-            // stays the same when a "still in RANDOM" problem later gets its exit row → not reported twice.
+            // Start and trigger are both the row that entered the status, so the deduplication key
+            // stays the same when a "still in RANDOM" problem later gets its exit row: it is not reported twice.
             yield return new AnomalyCandidate(
                 StartHistoryId: entry.HistoryId,
                 TriggerHistoryId: entry.HistoryId,

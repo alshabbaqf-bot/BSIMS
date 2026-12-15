@@ -1,48 +1,121 @@
 @model UploadViewModel
 @{
-    ViewData["Title"] = "Upload extract";
+    ViewData["Title"] = "Upload";
 }
 
-<h1>@ViewData["Title"]</h1>
-<p class="text-muted">Upload an inventory status-history extract (.csv, .xlsx or .xls), up to 100 MB.</p>
-
-@if (Model.AlreadyImportedBatchId is { } earlierBatchId)
-{
-    <div class="alert alert-warning">
-        This exact file has already been imported, so nothing was imported again.
-        <a asp-action="Details" asp-route-id="@earlierBatchId">View the earlier import</a>.
-    </div>
-}
-
-@* multipart/form-data is required to send the file itself, not only its name. *@
-@* The form tag helper adds the anti-forgery token automatically. *@
-<form asp-action="Upload" method="post" enctype="multipart/form-data" class="col-md-6" id="upload-form">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-    <div class="mb-3">
-        <label asp-for="File" class="form-label"></label>
-        <input asp-for="File" type="file" class="form-control" accept=".csv,.xlsx,.xls" />
-        <span asp-validation-for="File" class="text-danger"></span>
+<div class="ui-upload">
+    <div class="ui-page-header">
+        <div>
+            <p class="ui-page-context">Upload</p>
+            <h1 class="ui-page-title">Upload a status history file</h1>
+        </div>
     </div>
 
-    <button type="submit" class="btn btn-primary" id="upload-button">Upload</button>
-    
-    <p class="text-muted mt-2 d-none" id="upload-processing">
-        Processing… the file is being imported and checked for anomalies.
-        Large files can take a few minutes; please keep this page open.
-    </p>
-</form>
+    @if (Model.AlreadyImportedBatchId is { } earlierBatchId)
+    {
+        <div class="ui-alert is-info" role="alert">
+            This file has already been imported, so nothing was imported again.
+            <a asp-action="Details" asp-route-id="@earlierBatchId">Open the earlier upload result →</a>
+        </div>
+    }
+
+    <section class="ui-card" aria-label="Upload a file">
+        @* multipart/form-data is required to send the file itself, not only its name. *@
+        @* The form tag helper adds the anti-forgery token automatically. *@
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" class="ui-form" id="upload-form">
+
+            @* The box is a label for the file input, so clicking anywhere in it opens the file dialog.
+           The input is only visually hidden: it stays reachable with the keyboard. *@
+            <label class="ui-dropzone" id="upload-dropzone">
+                <input asp-for="File" type="file" class="ui-sr-only" accept=".csv,.xlsx,.xls" id="upload-file" />
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--ui-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V4"></path>
+                    <path d="M7 9l5-5 5 5"></path>
+                    <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+                </svg>
+                <span class="ui-dropzone-title">Choose a file or drop it here</span>
+                <span class="ui-muted ui-small">.csv, .xlsx or .xls · up to 100 MB</span>
+                <span class="ui-btn ui-btn-outline ui-btn-sm">Browse…</span>
+            </label>
+            <span asp-validation-for="File" class="ui-field-error"></span>
+
+            <div class="ui-file" id="upload-chosen" hidden>
+                <span><strong id="upload-name"></strong> <span class="ui-muted" id="upload-size"></span></span>
+                <button type="button" class="ui-link-button" id="upload-remove">Remove</button>
+            </div>
+
+            <div class="ui-submit-row">
+                <button type="submit" class="ui-btn ui-btn-primary" id="upload-button">Upload and check</button>
+                <span class="ui-muted ui-small" id="upload-note">The file is imported and checked against the active rules. Rows already imported are skipped.</span>
+                <span class="ui-processing" id="upload-processing" role="status" hidden>
+                    <span class="ui-spinner" aria-hidden="true"></span>
+                    Processing… importing and checking the file. Large files can take a minute; please keep this page open.
+                </span>
+            </div>
+        </form>
+    </section>
+</div>
 
 @section Scripts {
     <script>
-        // Tells the user the work has started and prevents a second upload of the same file.
-        document.getElementById('upload-form').addEventListener('submit', function () {
-            // No file chosen: let the normal validation message appear instead.
-            if (this.querySelector('input[type=file]').files.length === 0) {
-                return;
+        // Upload page: shows the chosen file, accepts drag and drop, and shows progress after submit.
+        (function () {
+            const form = document.getElementById('upload-form');
+            const input = document.getElementById('upload-file');
+            const zone = document.getElementById('upload-dropzone');
+            const chosen = document.getElementById('upload-chosen');
+            const button = document.getElementById('upload-button');
+
+            function formatSize(bytes) {
+                if (bytes < 1024 * 1024) {
+                    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+                }
+                return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
             }
-            document.getElementById('upload-button').disabled = true;
-            document.getElementById('upload-processing').classList.remove('d-none');
-        });
+
+            function showChosenFile() {
+                const file = input.files[0];
+                chosen.hidden = !file;
+                if (file) {
+                    document.getElementById('upload-name').textContent = file.name;
+                    document.getElementById('upload-size').textContent = '· ' + formatSize(file.size);
+                }
+            }
+
+            input.addEventListener('change', showChosenFile);
+
+            document.getElementById('upload-remove').addEventListener('click', function () {
+                input.value = '';
+                showChosenFile();
+            });
+
+            // A dropped file is put into the same input, so the form posts it like a chosen file.
+            zone.addEventListener('dragover', function (event) {
+                event.preventDefault();
+                zone.classList.add('is-dragover');
+            });
+            zone.addEventListener('dragleave', function () {
+                zone.classList.remove('is-dragover');
+            });
+            zone.addEventListener('drop', function (event) {
+                event.preventDefault();
+                zone.classList.remove('is-dragover');
+                if (event.dataTransfer.files.length > 0) {
+                    input.files = event.dataTransfer.files;
+                    showChosenFile();
+                }
+            });
+
+            // Tells the user the work has started and prevents a second upload of the same file.
+            form.addEventListener('submit', function () {
+                // No file chosen: let the server's validation message appear instead.
+                if (input.files.length === 0) {
+                    return;
+                }
+                button.disabled = true;
+                document.getElementById('upload-note').hidden = true;
+                document.getElementById('upload-processing').hidden = false;
+            });
+        })();
     </script>
 }

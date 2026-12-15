@@ -1,13 +1,25 @@
 @model int
 @{
-    var (title, message) = Model switch
-    {
-        404 => ("Page not found", "The page or record you are looking for does not exist."),
-        _ => ("Something went wrong", "The request could not be completed.")
-    };
+    // 404 has its own text; any other status code (400, 405 ...) gets the general one.
+    var isNotFound = Model == 404;
+    var (title, message) = isNotFound
+        ? ("Page not found", "The page or record you are looking for does not exist.")
+        : ("Something went wrong", "The request could not be completed.");
     ViewData["Title"] = title;
 }
 
-<h1 class="h3">@title</h1>
-<p class="text-muted">@message</p>
-<a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Back to home</a>
+<div class="ui-center">
+    <section class="ui-card ui-panel is-message">
+        @* Grey for "not found" (usually a wrong link), red for real errors. *@
+        <span class="ui-icon-circle @(isNotFound ? "is-grey" : "is-red")" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 8v5"></path>
+                <path d="M12 16h.01"></path>
+            </svg>
+        </span>
+        <h1 class="ui-panel-title">@title</h1>
+        <p class="ui-muted">@message</p>
+        <a asp-controller="Dashboard" asp-action="Index" class="ui-btn ui-btn-primary">Back to the dashboard</a>
+    </section>
+</div>

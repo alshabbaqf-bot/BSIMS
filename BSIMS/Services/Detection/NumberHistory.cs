@@ -17,5 +17,4 @@ public sealed record NumberHistory(
     int? VanityCategory,
     IReadOnlyList<HistoryEntry> Entries);
 
-// (for me) No PhoneNumber here on purpose (YAGNI): anomalies link to the number by Id,
-// and no rule looks at the digits. Add it later only if a rule really needs it.
+// No PhoneNumber here on purpose: anomalies link to the number by Id, and no rule looks at the digits.

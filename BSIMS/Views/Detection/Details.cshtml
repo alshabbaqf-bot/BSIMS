@@ -1,66 +1,96 @@
 @model DetectionRunDetailsViewModel
 @{
-    ViewData["Title"] = $"Detection run {Model.Id}";
+    ViewData["Title"] = $"Detection run #{Model.Id}";
+
+    // This page's own address, so "Back" on an anomaly returns here.
+    var thisPage = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var trigger = Model.TriggerType == DetectionTriggerType.Manual ? "Manual run" : "After upload";
 }
 
-<h1>Detection run @Model.Id</h1>
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context">Detection · @trigger</p>
+        <h1 class="ui-page-title">Detection run #@Model.Id</h1>
+    </div>
+    <div class="ui-actions">
+        <a class="ui-btn ui-btn-outline" href="@Model.BackUrl">Back</a>
 
-<dl class="row">
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@Model.RunStatus</dd>
+        @* Checks all numbers again; the new run keeps the same Back target. *@
+        <form asp-action="Run" method="post">
+            <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+            <button type="submit" class="ui-btn ui-btn-outline">Run detection again</button>
+        </form>
+    </div>
+</div>
 
-    <dt class="col-sm-3">Started</dt>
-    <dd class="col-sm-9">@BahrainTime.FromUtc(Model.StartedAt).ToString("dd MMM yyyy, HH:mm:ss")</dd>
+<section class="ui-card" aria-labelledby="run-title">
+    <div class="ui-card-head">
+        <h2 id="run-title" class="ui-card-title">Run</h2>
+        <span class="ui-badge @UiBadges.Css(Model.RunStatus)">@Model.RunStatus</span>
+    </div>
 
-    <dt class="col-sm-3">Completed</dt>
-    <dd class="col-sm-9">
-        @(Model.CompletedAt is null ? "–" : BahrainTime.FromUtc(Model.CompletedAt.Value).ToString("dd MMM yyyy, HH:mm:ss"))
-    </dd>
+    @if (Model.ErrorMessage is not null)
+    {
+        <div class="ui-alert is-error">@Model.ErrorMessage</div>
+    }
 
-    <dt class="col-sm-3">Numbers checked</dt>
-    <dd class="col-sm-9">@Model.NumbersEvaluated</dd>
+    <div class="ui-stats is-3">
+        <div class="ui-stat"><p class="ui-stat-label">Numbers checked</p><p class="ui-stat-value">@UiFormat.Count(Model.NumbersEvaluated)</p></div>
+        <div class="ui-stat is-accent"><p class="ui-stat-label">New anomalies</p><p class="ui-stat-value">@UiFormat.Count(Model.NewAnomalies)</p></div>
+        <div class="ui-stat"><p class="ui-stat-label">Already known</p><p class="ui-stat-value">@UiFormat.Count(Model.ExistingAnomalies)</p></div>
+    </div>
 
-    <dt class="col-sm-3">New anomalies</dt>
-    <dd class="col-sm-9">@Model.NewAnomalies</dd>
+    <dl class="ui-facts">
+        <dt>Started by</dt>
+        <dd>@Model.StartedBy · @trigger</dd>
+        @if (Model.ImportBatchId is { } batchId)
+        {
+            <dt>Upload</dt>
+            <dd><a asp-controller="Import" asp-action="Details" asp-route-id="@batchId">Open the upload result</a></dd>
+        }
+        <dt>Started</dt>
+        <dd>@UiFormat.Time(Model.StartedAt)</dd>
+        <dt>Completed</dt>
+        <dd>@(Model.CompletedAt is { } completedAt ? UiFormat.Time(completedAt) : "–")</dd>
+    </dl>
+</section>
 
-    <dt class="col-sm-3">Already known</dt>
-    <dd class="col-sm-9">@Model.ExistingAnomalies</dd>
-</dl>
+<section class="ui-card" aria-labelledby="new-title">
+    <div class="ui-card-head">
+        <h2 id="new-title" class="ui-card-title">New anomalies (@UiFormat.Count(Model.NewAnomalies))</h2>
+        @if (Model.NewAnomalies > Model.Anomalies.Count)
+        {
+            <span class="ui-muted ui-small">Showing the first @UiFormat.Count(Model.Anomalies.Count)</span>
+        }
+    </div>
 
-<h2 class="h4 mt-4">New anomalies found in this run</h2>
-
-@if (Model.Anomalies.Count == 0)
-{
-    <p>No new anomalies.</p>
-}
-else
-{
-    <table class="table table-sm">
-        <thead>
-            <tr>
-                <th>Phone number</th>
-                <th>Rule</th>
-                <th>Detected at</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (RunAnomalyViewModel anomaly in Model.Anomalies)
-            {
-                <tr>
-                    <td>@anomaly.PhoneNumber</td>
-                    <td>@anomaly.RuleName</td>
-                    <td>@BahrainTime.FromUtc(anomaly.DetectedAt).ToString("dd MMM yyyy, HH:mm")</td>
-                    <td>@anomaly.WorkflowStatus</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-
-@if (Model.ErrorMessage is not null)
-{
-    <div class="alert alert-danger">@Model.ErrorMessage</div>
-}
-
-<a asp-action="Index">Back to run detection</a>
+    @if (Model.Anomalies.Count == 0)
+    {
+        <p class="ui-empty">This run found no new anomalies.</p>
+    }
+    else
+    {
+        <div class="ui-table-scroll">
+            <table class="ui-table">
+                <thead>
+                <tr><th>Number</th><th>Rule</th><th>Severity</th><th>Detected</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                @foreach (RunAnomalyViewModel anomaly in Model.Anomalies)
+                {
+                    <tr>
+                        <td>
+                            <a class="ui-row-link" asp-controller="Anomalies" asp-action="Details"
+                               asp-route-id="@anomaly.Id" asp-route-returnUrl="@thisPage">@anomaly.PhoneNumber</a>
+                        </td>
+                        <td>@anomaly.RuleName</td>
+                        <td><span class="ui-badge @UiBadges.Css(anomaly.Severity)">@anomaly.Severity</span></td>
+                        <td>@UiFormat.Time(anomaly.DetectedAt)</td>
+                        <td><span class="ui-badge @UiBadges.Css(anomaly.WorkflowStatus)">@UiBadges.Label(anomaly.WorkflowStatus)</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

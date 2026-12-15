@@ -185,7 +185,7 @@ public sealed class PostQuarantineStateEvaluator : IRuleEvaluator
         var isKnownPool = settings.KnownPools.Contains(quarantine.PoolType, StringComparer.OrdinalIgnoreCase);
         var poolForTable = isKnownPool ? quarantine.PoolType : RestPool;
 
-        // (for me) FirstOrDefault keeps the JSON order, so the specific vanity rows are tried before the general ones.
+        // FirstOrDefault keeps the JSON order, so the specific vanity rows are tried before the general ones.
         return settings.Mappings.FirstOrDefault(mapping =>
             string.Equals(mapping.Pool, poolForTable, StringComparison.OrdinalIgnoreCase)
             && mapping.NumberTypeIds.Contains(quarantine.NumberTypeId)
