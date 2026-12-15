@@ -4,12 +4,11 @@
 *@
 @{
     // Which menu item is underlined: the controller decides the section.
-    // (for me) Detection pages are opened from the dashboard ("Run detection again"),
-    // so they count as the Dashboard section.
+    // Pages that are not in the menu (e.g. a detection run) underline nothing.
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var section = controller switch
     {
-        "Dashboard" or "Detection" => "Dashboard",
+        "Dashboard" => "Dashboard",
         "Import" => "Upload",
         "Anomalies" => "Anomalies",
         "Numbers" => "Numbers",
@@ -30,8 +29,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-    @* Bootstrap stays until the older pages are restyled (#17); site.css loads after it so our rules win. *@
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    @* Bootstrap provides only the base styles (reset); all page styling is in site.css, which loads after it. *@    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
