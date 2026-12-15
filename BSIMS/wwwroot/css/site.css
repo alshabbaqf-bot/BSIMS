@@ -1,9 +1,7 @@
 /* =====================================================================
    BSIMS shared styles
-   All own classes start with "ui-" so they do not clash with Bootstrap,
-   which is still used by the older pages.
-   (for me) Bootstrap also has .btn/.card/.badge/.table, so without the
-   prefix the two stylesheets would style the same class names.
+   All own classes start with "ui-" so they never clash with Bootstrap's
+   class names (.btn, .card, .badge, .table); Bootstrap is loaded for its base styles only.
    ===================================================================== */
 
 /* ---------- Design tokens (one place to change colours and sizes) ---------- */
