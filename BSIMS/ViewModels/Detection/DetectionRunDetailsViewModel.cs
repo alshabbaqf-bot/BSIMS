@@ -6,10 +6,17 @@ namespace BSIMS.ViewModels.Detection;
 public sealed record DetectionRunDetailsViewModel(
     long Id,
     DetectionRunStatus RunStatus,
+    DetectionTriggerType TriggerType,
+    long? ImportBatchId,
+    string StartedBy,
     DateTime StartedAt,
     DateTime? CompletedAt,
     int NumbersEvaluated,
     int NewAnomalies,
     int ExistingAnomalies,
     string? ErrorMessage,
-    IReadOnlyList<RunAnomalyViewModel> Anomalies);
+    IReadOnlyList<RunAnomalyViewModel> Anomalies)
+{
+    /// <summary>Where "Back" goes: the page the run was started or opened from. Set by the controller.</summary>
+    public string? BackUrl { get; init; }
+}
