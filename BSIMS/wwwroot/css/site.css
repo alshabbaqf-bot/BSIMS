@@ -573,3 +573,115 @@ textarea.ui-json { font-family: ui-monospace, Menlo, Consolas, monospace; font-s
   .ui-login { grid-template-columns: 1fr; }
   .ui-login-info { gap: 28px; }
 }
+
+/* ---------- Upload ---------- */
+/* Content hidden with the hidden attribute stays hidden even on flex elements. */
+.ui-file[hidden], .ui-processing[hidden] { display: none; }
+
+/* Info message (e.g. "already imported"). */
+.ui-alert.is-info { background: var(--ui-accent-soft); color: var(--ui-accent-hover); border-color: #cddcf3; }
+.ui-alert a { font-weight: 600; }
+
+/* The whole box is the file picker; files can also be dropped on it. */
+.ui-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 36px 24px;
+  text-align: center;
+  border: 2px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius);
+  background: #fafbfc;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ui-dropzone:hover, .ui-dropzone.is-dragover { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.ui-dropzone:focus-within { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.ui-dropzone-title { margin-top: 8px; font-weight: 600; }
+.ui-dropzone .ui-btn { align-self: center; margin-top: 12px; }
+
+/* The chosen file, with a Remove action. */
+.ui-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  font-size: 14px;
+}
+.ui-file .ui-link-button { color: var(--ui-accent); font-size: 14px; }
+
+.ui-submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+
+/* Shown after submit while the server imports and checks the file. */
+.ui-processing { display: inline-flex; align-items: center; gap: 10px; color: var(--ui-accent-hover); font-size: 14px; font-weight: 500; }
+.ui-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #cddcf3;
+  border-top-color: var(--ui-accent);
+  border-radius: 50%;
+  animation: ui-spin 0.8s linear infinite;
+}
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ui-spinner { animation-duration: 2.4s; } }
+
+/* ---------- Upload result ---------- */
+/* One summary line at the top; its colour shows the overall outcome. */
+.ui-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 20px 24px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+.ui-banner p { margin: 0; }
+.ui-banner .ui-icon-circle { width: 40px; height: 40px; }
+.ui-banner-title { flex: 1 1 360px; font-size: 20px; font-weight: 600; }
+.ui-banner-sub { font-size: 14px; color: var(--ui-muted); }
+
+.ui-banner.is-success .ui-icon-circle { background: var(--ui-green-bg); color: var(--ui-green); }
+.ui-banner.is-info { background: var(--ui-accent-soft); border-color: #cddcf3; }
+.ui-banner.is-info .ui-icon-circle { background: var(--ui-surface); color: var(--ui-accent-hover); }
+.ui-banner.is-warning { background: #fff8eb; border-color: #f1d9a8; }
+.ui-banner.is-warning .ui-icon-circle { background: #fdebc8; color: var(--ui-amber); }
+.ui-banner.is-warning .ui-banner-title { color: #5c3800; }
+.ui-banner.is-warning .ui-banner-sub { color: #6b4a12; }
+.ui-banner.is-error { background: var(--ui-red-bg); border-color: #f6d3d3; }
+.ui-banner.is-error .ui-icon-circle { background: var(--ui-surface); color: var(--ui-red); }
+.ui-banner.is-error .ui-banner-title { color: var(--ui-red); }
+
+/* Two equal cards side by side (import + detection). */
+.ui-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 1000px) { .ui-grid-2 { grid-template-columns: 1fr; } }
+
+/* Small figures inside a card. */
+.ui-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ui-stats.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-stat { background: var(--ui-bg); border-radius: var(--ui-radius-sm); padding: 12px; }
+.ui-stat p { margin: 0; }
+.ui-stat-label { font-size: 13px; color: var(--ui-muted); }
+.ui-stat-value { margin-top: 2px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ui-stat.is-accent { background: var(--ui-accent-soft); }
+.ui-stat.is-accent .ui-stat-label, .ui-stat.is-accent .ui-stat-value { color: var(--ui-accent-hover); }
+
+/* Collapsible section (rows not imported). */
+.ui-details > summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+.ui-details[open] > summary { margin-bottom: 12px; }
+.ui-details .ui-hint { margin-bottom: 8px; }
+
+/* Upload page: the card fills the free height and the drop zone takes most of it,
+   so the main action is large on any screen. Sizes follow the screen width. */
+.ui-upload { flex: 1 1 auto; display: flex; flex-direction: column; gap: 24px; }
+.ui-upload > .ui-card { flex: 1 1 auto; }
+.ui-upload .ui-form { flex: 1 1 auto; }
+.ui-upload .ui-dropzone { flex: 1 1 auto; justify-content: center; min-height: 320px; gap: 6px; }
+.ui-upload .ui-dropzone svg { width: clamp(36px, 3vw, 56px); height: clamp(36px, 3vw, 56px); }
+.ui-upload .ui-dropzone-title { font-size: clamp(16px, 1.2vw, 22px); }

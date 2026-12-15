@@ -1,125 +1,199 @@
 @model ImportDetailsViewModel
 @{
     ViewData["Title"] = "Upload result";
-}
 
-<h1>@ViewData["Title"]</h1>
+    var detection = Model.Detection;
+    var detectionFailed = detection?.RunStatus == DetectionRunStatus.Failed;
+    var hasNewAnomalies = detection is { RunStatus: DetectionRunStatus.Completed, NewAnomalies: > 0 };
 
-<h2 class="h4 mt-4">Import</h2>
-
-<dl class="row">
-    <dt class="col-sm-3">File</dt>
-    <dd class="col-sm-9">@Model.FileName</dd>
-
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@Model.Status</dd>
-
-    <dt class="col-sm-3">Started</dt>
-    <dd class="col-sm-9">@BahrainTime.FromUtc(Model.StartedAt).ToString("yyyy-MM-dd HH:mm:ss")</dd>
-
-    <dt class="col-sm-3">Completed</dt>
-    <dd class="col-sm-9">
-        @(Model.CompletedAt is { } completedAt
-            ? BahrainTime.FromUtc(completedAt).ToString("yyyy-MM-dd HH:mm:ss")
-            : "–")
-    </dd>
-</dl>
-
-<table class="table table-sm w-auto">
-    <thead>
-    <tr><th>Total rows</th><th>Inserted</th><th>Duplicates</th><th>Failed</th></tr>
-    </thead>
-    <tbody>
-    <tr>
-        <td>@Model.TotalRows</td>
-        <td>@Model.InsertedRows</td>
-        <td>@Model.DuplicateRows</td>
-        <td>@Model.FailedRows</td>
-    </tr>
-    </tbody>
-</table>
-
-@if (Model.ErrorMessage is not null)
-{
-    <div class="alert alert-danger">@Model.ErrorMessage</div>
-}
-
-<h2 class="h4 mt-4">Detection</h2>
-
-@if (Model.Detection is null)
-{
-    <p class="text-muted">
-        @(Model.Status == ImportStatus.Failed
-            ? "Detection did not run, because the import failed."
-            : "Detection did not run, because no new status changes were saved from this file.")
-    </p>
-}
-else if (Model.Detection.RunStatus == DetectionRunStatus.Completed)
-{
-    <p>
-        <strong>@Model.Detection.NewAnomalies</strong> new anomalies ·
-        @Model.Detection.ExistingAnomalies already known ·
-        @Model.Detection.NumbersEvaluated numbers checked
-    </p>
-
-    @if (Model.Detection.NewAnomalies == 0)
+    // One summary line at the top. The most serious outcome decides its colour and text:
+    // failed import, then failed detection, then rows with errors, then nothing new, then success.
+    var (bannerCss, bannerTitle, bannerSub) = Model switch
     {
-        <p>No new anomalies found.</p>
-    }
-    else
-    {
-        <table class="table table-sm w-auto">
-            <thead><tr><th>Rule</th><th>New anomalies</th></tr></thead>
-            <tbody>
-            @foreach (RuleAnomalyCountViewModel rule in Model.Detection.NewAnomaliesByRule)
-            {
-                <tr><td>@rule.RuleName</td><td>@rule.Count</td></tr>
-            }
-            </tbody>
-        </table>
-        <a asp-controller="Detection" asp-action="Details" asp-route-id="@Model.Detection.RunId">See the new anomalies</a>
-    }
+        { Status: ImportStatus.Failed } =>
+            ("is-error", "The file could not be imported",
+                Model.ErrorMessage ?? "Check the file format and upload it again."),
+        _ when detectionFailed =>
+            ("is-warning", $"{UiFormat.Count(Model.InsertedRows)} rows imported · detection did not finish",
+                "The imported data is safe. Retry detection below."),
+        { FailedRows: > 0 } =>
+            ("is-warning", $"{UiFormat.Count(Model.InsertedRows)} of {UiFormat.Count(Model.TotalRows)} rows imported · {UiFormat.Count(Model.FailedRows)} rows need fixing",
+                "Fix the rows below in the file and upload it again."),
+        { InsertedRows: 0 } =>
+            ("is-info", "No new status changes in this file",
+                "Every row was already imported, so detection did not run."),
+        _ =>
+            ("is-success", $"{UiFormat.Count(Model.InsertedRows)} rows imported · {UiFormat.Count(detection?.NewAnomalies ?? 0)} new anomalies found",
+                Model.CompletedAt is { } finishedAt ? $"Finished {UiFormat.Time(finishedAt)}" : null)
+    };
 }
-else
-{
-    <div class="alert alert-danger">
-        @(Model.Detection.ErrorMessage ?? "Detection did not finish.")
+
+<div class="ui-page-header">
+    <div>
+        <p class="ui-page-context ui-break">Upload · @Model.FileName</p>
+        <h1 class="ui-page-title">Upload result</h1>
     </div>
-    
-    <form asp-action="RetryDetection" asp-route-id="@Model.Id" method="post">
-        <button type="submit" class="btn btn-primary btn-sm">Retry detection</button>
-    </form>
-}
-
-@if (Model.RowErrors.Count > 0)
-{
-    <h2 class="h4 mt-4">Rows not imported</h2>
-    <p class="text-muted">
-        @if (Model.FailedRows > Model.RowErrors.Count)
+    <div class="ui-actions">
+        <a asp-action="Upload" class="ui-btn ui-btn-outline">Upload another file</a>
+        @if (hasNewAnomalies)
         {
-            <text>Showing the first @Model.RowErrors.Count of @Model.FailedRows rows that could not be imported.</text>
+            <a asp-controller="Detection" asp-action="Details" asp-route-id="@detection!.RunId"
+               class="ui-btn ui-btn-primary">Review new anomalies</a>
+        }
+    </div>
+</div>
+
+<section class="ui-banner @bannerCss" aria-label="Summary">
+    <span class="ui-icon-circle" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            @switch (bannerCss)
+            {
+                case "is-success":
+                    <path d="M5 12l5 5L20 7"></path>
+                    break;
+                case "is-warning":
+                    <path d="M12 8v5"></path>
+                    <path d="M12 17h.01"></path>
+                    <path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path>
+                    break;
+                default:
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 8v5"></path>
+                    <path d="M12 16h.01"></path>
+                    break;
+            }
+        </svg>
+    </span>
+    <p class="ui-banner-title">@bannerTitle</p>
+    @if (bannerSub is not null)
+    {
+        <p class="ui-banner-sub">@bannerSub</p>
+    }
+</section>
+
+<div class="ui-grid-2">
+    <section class="ui-card" aria-labelledby="import-title">
+        <div class="ui-card-head">
+            <h2 id="import-title" class="ui-card-title">Import</h2>
+            <span class="ui-badge @UiBadges.Css(Model.Status)">@UiBadges.Label(Model.Status)</span>
+        </div>
+
+        <div class="ui-stats">
+            <div class="ui-stat"><p class="ui-stat-label">Total rows</p><p class="ui-stat-value">@UiFormat.Count(Model.TotalRows)</p></div>
+            <div class="ui-stat"><p class="ui-stat-label">Saved</p><p class="ui-stat-value">@UiFormat.Count(Model.InsertedRows)</p></div>
+            <div class="ui-stat"><p class="ui-stat-label">Duplicates</p><p class="ui-stat-value">@UiFormat.Count(Model.DuplicateRows)</p></div>
+            <div class="ui-stat"><p class="ui-stat-label">Failed</p><p class="ui-stat-value">@UiFormat.Count(Model.FailedRows)</p></div>
+        </div>
+
+        <dl class="ui-facts">
+            <dt>File</dt>
+            <dd>@Model.FileName</dd>
+            <dt>Started</dt>
+            <dd>@UiFormat.Time(Model.StartedAt)</dd>
+            <dt>Completed</dt>
+            <dd>@(Model.CompletedAt is { } completedAt ? UiFormat.Time(completedAt) : "–")</dd>
+        </dl>
+    </section>
+
+    <section class="ui-card" aria-labelledby="detection-title">
+        <div class="ui-card-head">
+            <h2 id="detection-title" class="ui-card-title">Detection</h2>
+            @if (detection is not null)
+            {
+                <span class="ui-badge @UiBadges.Css(detection.RunStatus)">@detection.RunStatus</span>
+            }
+        </div>
+
+        @if (detection is null)
+        {
+            <p class="ui-empty">
+                @(Model.Status == ImportStatus.Failed
+                    ? "Detection did not run, because the import failed."
+                    : "Detection did not run, because no new status changes were saved from this file.")
+            </p>
+        }
+        else if (detectionFailed)
+        {
+            <div class="ui-alert is-error">@(detection.ErrorMessage ?? "Detection did not finish.")</div>
+
+            @* Safe to repeat: anomalies that were already saved are not created twice. *@
+            <form asp-action="RetryDetection" asp-route-id="@Model.Id" method="post" class="ui-form">
+                <button type="submit" class="ui-btn ui-btn-primary">Retry detection</button>
+            </form>
         }
         else
         {
-            <text>@Model.FailedRows row(s) could not be imported. Fix them in the file and import it again.</text>
-        }
-    </p>
+            <div class="ui-stats is-3">
+                <div class="ui-stat is-accent"><p class="ui-stat-label">New anomalies</p><p class="ui-stat-value">@UiFormat.Count(detection.NewAnomalies)</p></div>
+                <div class="ui-stat"><p class="ui-stat-label">Already known</p><p class="ui-stat-value">@UiFormat.Count(detection.ExistingAnomalies)</p></div>
+                <div class="ui-stat"><p class="ui-stat-label">Numbers checked</p><p class="ui-stat-value">@UiFormat.Count(detection.NumbersEvaluated)</p></div>
+            </div>
 
-    <table class="table table-sm table-striped">
-        <thead>
-        <tr><th>Line</th><th>Problem</th><th>Original row</th></tr>
-        </thead>
-        <tbody>
-        @foreach (var error in Model.RowErrors)
+            @if (detection.NewAnomaliesByRule.Count == 0)
+            {
+                <p class="ui-empty">No rule found a new problem in the numbers of this file.</p>
+            }
+            else
+            {
+                <div class="ui-table-scroll">
+                    <table class="ui-table">
+                        <thead>
+                        <tr><th>Rule</th><th class="ui-num">New</th></tr>
+                        </thead>
+                        <tbody>
+                        @foreach (RuleAnomalyCountViewModel rule in detection.NewAnomaliesByRule)
+                        {
+                            <tr>
+                                <td>@rule.RuleName</td>
+                                <td class="ui-num"><strong>@UiFormat.Count(rule.Count)</strong></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+<section class="ui-card" aria-label="Rows not imported">
+    @* Open by default only when there is something to fix. *@
+    <details class="ui-details" open="@(Model.FailedRows > 0)">
+        <summary>Rows not imported (@UiFormat.Count(Model.FailedRows))</summary>
+
+        @if (Model.RowErrors.Count == 0)
         {
-            <tr>
-                <td>@error.LineNumber</td>
-                <td>@error.ErrorMessage</td>
-                <td><code class="text-break">@error.RawData</code></td>
-            </tr>
+            <p class="ui-empty">
+                @(Model.Status == ImportStatus.Failed
+                    ? "The file could not be read, so no rows were checked."
+                    : "Every row of this file was imported.")
+            </p>
         }
-        </tbody>
-    </table>
-}
+        else
+        {
+            <p class="ui-hint">
+                @(Model.FailedRows > Model.RowErrors.Count
+                    ? $"Showing the first {UiFormat.Count(Model.RowErrors.Count)} of {UiFormat.Count(Model.FailedRows)} rows that could not be imported."
+                    : "Fix these rows in the file and upload it again.")
+            </p>
 
-<a asp-action="Upload" class="btn btn-outline-primary">Upload another file</a>
+            <div class="ui-table-scroll">
+                <table class="ui-table">
+                    <thead>
+                    <tr><th>Line</th><th>Problem</th><th>Original row</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var error in Model.RowErrors)
+                    {
+                        <tr>
+                            <td>@error.LineNumber</td>
+                            <td>@error.ErrorMessage</td>
+                            <td><code class="ui-code ui-break">@error.RawData</code></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </details>
+</section>
